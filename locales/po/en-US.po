@@ -5,23 +5,17 @@ msgstr ""
 "Content-Type: text/plain; charset=utf-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1)\n"
-"POT-Creation-Date: 2024-08-09T16:28:16.123Z\n"
-"PO-Revision-Date: 2024-08-09T16:28:16.124Z\n"
+"POT-Creation-Date: 2026-12-01T20:48:01.037Z\n"
+"PO-Revision-Date: 2026-12-01T20:48:01.038Z\n"
 
 msgid "home##title"
 msgstr "Home"
-
-msgid "home##hello"
-msgstr "Hi mom"
 
 msgid "home##error"
 msgstr "Error loading data. {{error}}"
 
 msgid "group##create"
 msgstr "Create a Group"
-
-msgid "group##img##src"
-msgstr "groups.png"
 
 msgid "group##added"
 msgstr "Added group “{{name}}.”"
@@ -56,9 +50,6 @@ msgstr "140"
 msgid "tools##kobo##img##width"
 msgstr "250"
 
-msgid "tools##kobo##img##src"
-msgstr "tools/kobotoolbox-screenshot.png"
-
 msgid "tools##kobo##img##alt"
 msgstr ""
 "A phone, a laptop, and a tablet, each displaying a data collection form. "
@@ -87,9 +78,6 @@ msgstr "140"
 
 msgid "tools##landscale##img##width"
 msgstr "250"
-
-msgid "tools##landscale##img##src"
-msgstr "tools/landscale-screenshot.png"
 
 msgid "tools##landscale##img##alt"
 msgstr ""
@@ -120,9 +108,6 @@ msgstr "188"
 msgid "tools##storyMap##img##width"
 msgstr "250"
 
-msgid "tools##storyMap##img##src"
-msgstr "tools/story-maps.png"
-
 msgid "tools##storyMap##img##alt"
 msgstr ""
 "A satellite map of a bend in a river, overlayed by a window containing a "
@@ -146,7 +131,7 @@ msgstr "Account Profile"
 msgid "account##disclaimer"
 msgstr ""
 "If you don’t already have a Terraso account, signing in will create one in "
-"accordance with our <1>privacy policy</1>."
+"accordance with our <1>terms of service</1> and <2>privacy policy</2>."
 
 msgid "footer##heading"
 msgstr "Footer"
@@ -178,6 +163,12 @@ msgstr "Privacy Policy"
 msgid "footer##links##privacy##url"
 msgstr "https://techmatters.org/privacy-policy/"
 
+msgid "footer##links##tos##text"
+msgstr "Terms of Service"
+
+msgid "footer##links##tos##url"
+msgstr "https://terraso.org/terms-of-service/"
+
 msgid "footer##links##data##text"
 msgstr "Data Policy"
 
@@ -188,7 +179,7 @@ msgid "footer##links##about##text"
 msgstr "About Terraso"
 
 msgid "footer##links##about##url"
-msgstr "https://terraso.org/"
+msgstr "https://terraso.org/about"
 
 msgid "navigation##home"
 msgstr "Home"
@@ -204,9 +195,6 @@ msgstr "Tools"
 
 msgid "landscape##add"
 msgstr "Add a Landscape"
-
-msgid "landscape##img##src"
-msgstr "landscape.png"
 
 msgid "landscape##added"
 msgstr "Added landscape “{{name}}.”"
@@ -371,6 +359,10 @@ msgstr ""
 "environment, and promote human livelihoods."
 
 msgctxt "title"
+msgid "home##featured_story_maps"
+msgstr "Featured Story Maps"
+
+msgctxt "title"
 msgid "home##page"
 msgstr "{{name}}’s Terraso"
 
@@ -385,6 +377,10 @@ msgstr "Groups"
 msgctxt "title"
 msgid "group##home_default"
 msgstr "Groups"
+
+msgctxt "title"
+msgid "group##home_default_card"
+msgstr "Terraso Groups"
 
 msgctxt "title"
 msgid "group##form_edit"
@@ -413,6 +409,18 @@ msgstr "Groups"
 msgctxt "title"
 msgid "group##members_remove_confirmation"
 msgstr "Remove Member"
+
+msgctxt "title"
+msgid "group##my_groups"
+msgstr "My Groups"
+
+msgctxt "title"
+msgid "group##dashboard"
+msgstr "Terraso Groups"
+
+msgctxt "title"
+msgid "group##directory"
+msgstr "Terraso Group Directory"
 
 msgctxt "title"
 msgid "group##form_edit_document"
@@ -472,7 +480,7 @@ msgstr "Tools"
 
 msgctxt "title"
 msgid "account##login_document"
-msgstr "Log in"
+msgstr "Sign in"
 
 msgctxt "title"
 msgid "account##profile_document"
@@ -489,6 +497,10 @@ msgstr "Landscapes"
 msgctxt "title"
 msgid "landscape##home_default"
 msgstr "Landscape"
+
+msgctxt "title"
+msgid "landscape##home_default_card"
+msgstr "Terraso Landscapes"
 
 msgctxt "title"
 msgid "landscape##form_edit"
@@ -515,8 +527,20 @@ msgid "landscape##members_remove_confirmation"
 msgstr "Remove Member"
 
 msgctxt "title"
+msgid "landscape##my_landscapes"
+msgstr "My Landscapes"
+
+msgctxt "title"
 msgid "landscape##profile_image_delete_confirm"
 msgstr "Delete the landscape photo?"
+
+msgctxt "title"
+msgid "landscape##directory"
+msgstr "Terraso Landscape Directory"
+
+msgctxt "title"
+msgid "landscape##dashboard"
+msgstr "Terraso Landscapes"
 
 msgctxt "title"
 msgid "landscape##form_edit_document"
@@ -719,6 +743,10 @@ msgid "storyMap##story_maps"
 msgstr "{{name}}{{possession}} Story Maps"
 
 msgctxt "title"
+msgid "storyMap##form_unpublish_confirm"
+msgstr "Unpublish \"{{name}}\"?"
+
+msgctxt "title"
 msgid "storyMap##form_preview"
 msgstr "You are previewing <1>{{title}}</1>"
 
@@ -728,7 +756,11 @@ msgstr "Delete “{{name}}”?"
 
 msgctxt "title"
 msgid "storyMap##form_location_dialog"
-msgstr "Set map location for <1>{{title}}</1>"
+msgstr "Edit map for <1>{{title}}</1>"
+
+msgctxt "title"
+msgid "storyMap##form_create_map_layer_dialog"
+msgstr "Create a map layer for <1>{{title}}</1>"
 
 msgctxt "title"
 msgid "storyMap##home"
@@ -775,6 +807,14 @@ msgid "storyMap##form_location_dialog_title"
 msgstr "Title"
 
 msgctxt "title"
+msgid "storyMap##form_featured_image_dialog"
+msgstr "Featured Image"
+
+msgctxt "title"
+msgid "storyMap##form_short_description_dialog"
+msgstr "Short Description"
+
+msgctxt "title"
 msgid "storyMap##form_unsaved_changes"
 msgstr "Leave Story Map?"
 
@@ -791,6 +831,10 @@ msgid "storyMap##home_document"
 msgstr "Story Maps"
 
 msgctxt "title"
+msgid "storyMap##home_publish_confirm"
+msgstr "Publish \"{{name}}\"?"
+
+msgctxt "title"
 msgid "storyMap##edit_document"
 msgstr "Edit: {{name}}"
 
@@ -805,6 +849,10 @@ msgstr "Contact Terraso"
 msgctxt "title"
 msgid "storyMap##form_location_add_data_layer_dialog"
 msgstr "<0>Add a map layer to </0><1>{{title}}</1>"
+
+msgctxt "title"
+msgid "storyMap##form_location_add_data_layer_dialog_select_section"
+msgstr "Or select a layer:"
 
 msgctxt "title"
 msgid "storyMap##share_dialog"
@@ -861,6 +909,13 @@ msgid "group##list_new"
 msgstr ""
 "Can’t find the organizations or groups you are affiliated with? Add it to "
 "Terraso."
+
+msgctxt "description"
+msgid "group##list_cta"
+msgstr ""
+"A group can be an existing organization (like a landscape partnership or "
+"NGO) or any collection of people with a common interest. Search the "
+"directory below for a group to join, or create your own."
 
 msgctxt "description"
 msgid "group##form_edit_document"
@@ -929,7 +984,7 @@ msgstr "A list of tools useful to Terraso users"
 
 msgctxt "description"
 msgid "account##login_document"
-msgstr "Log in to Terraso"
+msgstr "Sign in to Terraso"
 
 msgctxt "description"
 msgid "account##profile_document"
@@ -946,6 +1001,12 @@ msgstr "These landscapes are using Terraso."
 msgctxt "description"
 msgid "landscape##list_new"
 msgstr "Can’t find the landscape you are affiliated with? Add it to Terraso."
+
+msgctxt "description"
+msgid "landscape##list_cta"
+msgstr ""
+"Don’t see your landscape on the Terraso map? Search the directory below or "
+"add it to Terraso."
 
 msgctxt "description"
 msgid "landscape##form_edit_document"
@@ -1072,8 +1133,9 @@ msgstr "Add links with titles and descriptions."
 msgctxt "description"
 msgid "storyMap##home_default"
 msgstr ""
-"<0>Create an impactful story using maps, photos, videos, audio recordings "
-"and narrative. <1>Get inspired by other people’s story maps</1>.</0>"
+"Create and share interactive story maps to visualize your landscape data "
+"and community narratives. Use maps, photos, videos, audio, and text to "
+"curate impactful stories."
 
 msgctxt "description"
 msgid "storyMap##tool_home"
@@ -1082,10 +1144,10 @@ msgstr ""
 "impactful story."
 
 msgctxt "description"
-msgid "storyMap##form_location_add_data_layer_dialog"
+msgid "storyMap##form_featured_image_dialog"
 msgstr ""
-"Polygons, lines, points from the map will be added to this chapter. This "
-"content will be visible to the public when publishing this story map."
+"The <strong>featured image</strong> will display as the preview thumbnail "
+"when this story map is shared on social media or other platforms."
 
 msgctxt "description"
 msgid "storyMap##share_dialog"
@@ -1103,7 +1165,7 @@ msgstr "Sign Out"
 
 msgctxt "in"
 msgid "user##sign"
-msgstr "Log In"
+msgstr "Sign In"
 
 msgctxt "message"
 msgid "user##account_created"
@@ -1129,11 +1191,11 @@ msgstr "Waiting for the group manager’s approval"
 
 msgctxt "message"
 msgid "account##unauthenticated"
-msgstr "Your Terraso session has expired. Please log in again."
+msgstr "Your Terraso session has expired. Please sign in again."
 
 msgctxt "message"
 msgid "account##profile_complete"
-msgstr "Tell us what to call you and review your profile settings."
+msgstr "Please enter a Given Name in the form below before continuing."
 
 msgctxt "message"
 msgid "landscape##membership_leave_confirm"
@@ -1192,6 +1254,13 @@ msgid "common##drop_zone_drop"
 msgstr "Drop file to upload"
 
 msgctxt "message"
+msgid "storyMap##form_unpublish_confirm"
+msgstr ""
+"Your story map will return to Draft and will no longer be publicly "
+"available through its link or embedded versions. Your content and "
+"collaborators will be kept. You can publish it again using the same link."
+
+msgctxt "message"
 msgid "storyMap##form_delete_chapter_confirm"
 msgstr "Are you sure you want to delete the chapter {{name}}?"
 
@@ -1216,6 +1285,10 @@ msgid "storyMap##form_unsaved_changes"
 msgstr ""
 "You have unsaved changes that will be lost if you leave the page. Select "
 "Save Draft before you leave."
+
+msgctxt "message"
+msgid "storyMap##home_publish_confirm"
+msgstr "Your story map will become visible to anyone with the link."
 
 msgctxt "message"
 msgid "storyMap##optional_auth_top"
@@ -1247,7 +1320,7 @@ msgstr "Edit Group Profile"
 
 msgctxt "button"
 msgid "group##default_connect"
-msgstr "Join Groups"
+msgstr "Groups"
 
 msgctxt "button"
 msgid "group##membership_leave_confirm"
@@ -1274,6 +1347,10 @@ msgid "group##members_remove_confirmation"
 msgstr "Remove Member"
 
 msgctxt "button"
+msgid "group##list_cta"
+msgstr "Create a group"
+
+msgctxt "button"
 msgid "group##list_request_join"
 msgstr "Request to join"
 
@@ -1295,7 +1372,7 @@ msgstr "Edit Landscape Profile"
 
 msgctxt "button"
 msgid "landscape##default_connect"
-msgstr "Find Your Landscape"
+msgstr "Landscapes"
 
 msgctxt "button"
 msgid "landscape##membership_leave_confirm"
@@ -1324,6 +1401,10 @@ msgstr "Remove Member"
 msgctxt "button"
 msgid "landscape##profile_image_delete_confirm"
 msgstr "Delete"
+
+msgctxt "button"
+msgid "landscape##list_cta"
+msgstr "Add your landscape"
 
 msgctxt "button"
 msgid "landscape##view_boundary_download"
@@ -1379,15 +1460,19 @@ msgstr "Story Maps"
 
 msgctxt "button"
 msgid "storyMap##form_share"
-msgstr "Invite"
+msgstr "Invite editors"
+
+msgctxt "button"
+msgid "storyMap##form_actions"
+msgstr "Actions"
 
 msgctxt "button"
 msgid "storyMap##form_preview"
-msgstr "Preview"
+msgstr "Preview draft"
 
 msgctxt "button"
-msgid "storyMap##form_save_draft"
-msgstr "Save draft"
+msgid "storyMap##form_view_published"
+msgstr "View Story Map"
 
 msgctxt "button"
 msgid "storyMap##form_publish"
@@ -1395,7 +1480,11 @@ msgstr "Publish"
 
 msgctxt "button"
 msgid "storyMap##form_republish"
-msgstr "Save & Republish"
+msgstr "Publish Changes"
+
+msgctxt "button"
+msgid "storyMap##form_unpublish"
+msgstr "Unpublish"
 
 msgctxt "button"
 msgid "storyMap##form_delete_chapter_confirm"
@@ -1436,6 +1525,22 @@ msgstr "Create Story Map"
 msgctxt "button"
 msgid "storyMap##form_title_location"
 msgstr "Set Map Location"
+
+msgctxt "button"
+msgid "storyMap##form_featured_image"
+msgstr "Featured Image"
+
+msgctxt "button"
+msgid "storyMap##form_short_description"
+msgstr "Add short description"
+
+msgctxt "button"
+msgid "storyMap##form_invite_contributor"
+msgstr "Invite editor"
+
+msgctxt "button"
+msgid "storyMap##home_publish_confirm"
+msgstr "Publish"
 
 msgctxt "button"
 msgid "storyMap##form_location_add_data_layer"
@@ -1860,6 +1965,10 @@ msgid "common##rich_text_editor_link_add_dialog_input"
 msgstr "Link"
 
 msgctxt "label"
+msgid "common##rich_text_editor_toolbar_style"
+msgstr "Text style"
+
+msgctxt "label"
 msgid "common##rich_text_editor_toolbar"
 msgstr "Textbox toolbar"
 
@@ -1888,6 +1997,58 @@ msgid "gis##mapbox_style_switcher"
 msgstr "Base map"
 
 msgctxt "label"
+msgid "storyMap##media_add"
+msgstr "Add media"
+
+msgctxt "label"
+msgid "storyMap##media_crop_editor"
+msgstr "Image crop editor"
+
+msgctxt "label"
+msgid "storyMap##media_drop"
+msgstr "Drop {{label}} here"
+
+msgctxt "label"
+msgid "storyMap##media_crop"
+msgstr "Crop {{label}}"
+
+msgctxt "label"
+msgid "storyMap##media_move_earlier"
+msgstr "Move {{label}} earlier"
+
+msgctxt "label"
+msgid "storyMap##media_move_later"
+msgstr "Move {{label}} later"
+
+msgctxt "label"
+msgid "storyMap##media_remove"
+msgstr "Remove {{label}}"
+
+msgctxt "label"
+msgid "storyMap##media_image"
+msgstr "image media"
+
+msgctxt "label"
+msgid "storyMap##media_audio"
+msgstr "audio media"
+
+msgctxt "label"
+msgid "storyMap##media_video"
+msgstr "video media"
+
+msgctxt "label"
+msgid "storyMap##media_embedded"
+msgstr "Embedded video"
+
+msgctxt "label"
+msgid "storyMap##media_edit_alt"
+msgstr "Edit alt text for {{label}}"
+
+msgctxt "label"
+msgid "storyMap##media_add_alt"
+msgstr "Add alt text for {{label}}"
+
+msgctxt "label"
 msgid "storyMap##form_title_chapter"
 msgstr "Title"
 
@@ -1896,16 +2057,24 @@ msgid "storyMap##form_chapter_no_title"
 msgstr "Untitled"
 
 msgctxt "label"
+msgid "storyMap##form_theme"
+msgstr "Theme"
+
+msgctxt "label"
+msgid "storyMap##form_theme_option"
+msgstr "Theme {{number}}"
+
+msgctxt "label"
+msgid "storyMap##form_theme_selector_aria"
+msgstr "Theme selector. Selected {{label}}. {{description}}"
+
+msgctxt "label"
 msgid "storyMap##form_chapter_title"
 msgstr "Chapter title"
 
 msgctxt "label"
 msgid "storyMap##form_chapter_description"
 msgstr "Chapter description"
-
-msgctxt "label"
-msgid "storyMap##form_chapter_media"
-msgstr "Chapter media"
 
 msgctxt "label"
 msgid "storyMap##form_title"
@@ -1936,6 +2105,14 @@ msgid "storyMap##form_chapter_dragging"
 msgstr "Dragging {{chapterLabel}}"
 
 msgctxt "label"
+msgid "storyMap##form_create_map_layer_title_input"
+msgstr "Layer Title"
+
+msgctxt "label"
+msgid "storyMap##form_upload_file_button"
+msgstr "Select file"
+
+msgctxt "label"
 msgid "storyMap##home_shared"
 msgstr "Shared Story Map"
 
@@ -1948,24 +2125,60 @@ msgid "storyMap##delete"
 msgstr "Delete {{name}}"
 
 msgctxt "label"
-msgid "storyMap##form_media_update"
-msgstr "Update Media"
-
-msgctxt "label"
 msgid "storyMap##form_media_add_dialog_dropzone"
-msgstr "Upload a photo or audio file"
+msgstr "Drag and drop your file here or select one from your device."
 
 msgctxt "label"
 msgid "storyMap##form_media_delete"
 msgstr "Delete media"
 
 msgctxt "label"
+msgid "storyMap##form_media_audio"
+msgstr "Audio"
+
+msgctxt "label"
+msgid "storyMap##form_media_video"
+msgstr "Video"
+
+msgctxt "label"
 msgid "storyMap##form_no_title"
 msgstr "Untitled"
 
 msgctxt "label"
+msgid "storyMap##form_featured_image_description"
+msgstr "Featured image description (alt text)"
+
+msgctxt "label"
+msgid "storyMap##form_published_url"
+msgstr "Published URL"
+
+msgctxt "label"
+msgid "storyMap##form_link"
+msgstr "Link"
+
+msgctxt "label"
+msgid "storyMap##form_contributors"
+msgstr "Editors"
+
+msgctxt "label"
+msgid "storyMap##form_status"
+msgstr "Status"
+
+msgctxt "label"
+msgid "storyMap##form_short_description_input"
+msgstr "Story map short description"
+
+msgctxt "label"
+msgid "storyMap##form_short_description_edit"
+msgstr "Edit short description"
+
+msgctxt "label"
 msgid "storyMap##form_chapters_sidebar_section"
 msgstr "Chapters sidebar"
+
+msgctxt "label"
+msgid "storyMap##form_right_sidebar_section"
+msgstr "Right sidebar"
 
 msgctxt "label"
 msgid "storyMap##form_header_section"
@@ -1993,7 +2206,7 @@ msgstr "Chapter media"
 
 msgctxt "label"
 msgid "storyMap##form_location_dialog_helper_text"
-msgstr "How to set the map location"
+msgstr "Set the location, basemap style, and add layers"
 
 msgctxt "label"
 msgid "storyMap##share_dialog_confirm"
@@ -2062,8 +2275,8 @@ msgstr "Pending"
 msgctxt "content"
 msgid "group##default"
 msgstr ""
-"<0>Groups connect people with common interests and needs within and across "
-"landscapes. <1>Find your group</1> or <3>start one</3>.</0>"
+"Join or create a group to collaborate with organizations, interest groups, "
+"and project teams."
 
 msgctxt "content"
 msgid "navigation##skip_to_main"
@@ -2071,9 +2284,7 @@ msgstr "Skip to main content"
 
 msgctxt "content"
 msgid "landscape##default"
-msgstr ""
-"<0><1>Connect</1> with your landscape and share documents, data, and maps "
-"with your community.</0>"
+msgstr "Create or join a landscape to work with partners in your community."
 
 msgctxt "placeholder"
 msgid "group##form_description"
@@ -2216,6 +2427,10 @@ msgid "gis##map_search"
 msgstr "Enter a city, town or region"
 
 msgctxt "placeholder"
+msgid "storyMap##media_alt"
+msgstr "Describe this image for people with visual impairments"
+
+msgctxt "placeholder"
 msgid "storyMap##form_chapter_title"
 msgstr "Chapter title"
 
@@ -2242,6 +2457,14 @@ msgstr "Upload or link images, audio recordings or video files."
 msgctxt "placeholder"
 msgid "storyMap##form_media_add_dialog_link_media"
 msgstr "https://www.youtube.com/watch?v=54321"
+
+msgctxt "placeholder"
+msgid "storyMap##form_featured_image_description"
+msgstr "Describe this image for accessibility"
+
+msgctxt "placeholder"
+msgid "storyMap##form_short_description"
+msgstr "Enter a short description..."
 
 msgctxt "placeholder"
 msgid "storyMap##form_location_dialog_geocoder"
@@ -2353,7 +2576,7 @@ msgstr "$t({{path}}) must have at least {{min}} items."
 
 msgctxt "other"
 msgid "storyMap##form_location_add_data_layer_dialog_layers_count"
-msgstr "{{count}} maps are available"
+msgstr "{{count}} layers are available"
 
 msgctxt "one"
 msgid "group##membership_card_description"
@@ -2393,7 +2616,7 @@ msgstr "$t({{path}}) must have at least {{min}} item."
 
 msgctxt "one"
 msgid "storyMap##form_location_add_data_layer_dialog_layers_count"
-msgstr "{{count}} map is available"
+msgstr "{{count}} layer is available"
 
 msgctxt "one"
 msgid "storyMap##added_memberships"
@@ -2406,6 +2629,10 @@ msgstr "View all members"
 msgctxt "all"
 msgid "sharedData##form_step_set_dataset_dataColumns"
 msgstr "All columns"
+
+msgctxt "all"
+msgid "storyMap##dashboard_filter"
+msgstr "All"
 
 msgctxt "website"
 msgid "group##list_column"
@@ -2493,11 +2720,23 @@ msgctxt "remove"
 msgid "common##rich_text_editor_toolbar_link"
 msgstr "Unlink"
 
+msgctxt "remove"
+msgid "storyMap##form_featured_image"
+msgstr "Remove"
+
 msgctxt "count"
 msgid "group##delete_not_allowed_manager"
 msgstr ""
 "$t(terraso_api.delete_not_allowed_base). There should at least be one "
 "manager."
+
+msgctxt "count"
+msgid "storyMap##media"
+msgstr "Media {{current}} of {{total}}"
+
+msgctxt "count"
+msgid "storyMap##form_short_description_character"
+msgstr "{{count}} / {{maxLength}} characters"
 
 msgctxt "option"
 msgid "group##membership_open"
@@ -2517,7 +2756,7 @@ msgstr "Add “{{value}}“"
 
 msgctxt "url"
 msgid "group##membership_card_closed_help"
-msgstr "https://terraso.org/help/groups/"
+msgstr "https://terraso.org/help/collaborating-in-groups-and-landscapes/"
 
 msgctxt "url"
 msgid "tools##kobo##learn_more"
@@ -2533,15 +2772,13 @@ msgstr "https://techmatters.org/privacy-policy/"
 
 msgctxt "url"
 msgid "landscape##boundaries_help_geojson"
-msgstr "https://terraso.org/help/draw-landscape-boundary/"
+msgstr ""
+"https://terraso.org/help/how-to-create-map-friendly-data-files/#maps-from-"
+"drawing"
 
 msgctxt "url"
 msgid "landscape##view_map_boundaries_help"
 msgstr "/contact"
-
-msgctxt "url"
-msgid "landscape##list_map_help"
-msgstr "https://terraso.org/help/add-a-new-landscape-to-terraso/"
 
 msgctxt "url"
 msgid "landscape##form_boundary_draw_polygon_help"
@@ -2572,8 +2809,8 @@ msgid "sharedData##form_step_data_file_step_description_help"
 msgstr "https://terraso.org/help/prepare-your-data-file-for-mapping/"
 
 msgctxt "url"
-msgid "storyMap##tool_home_help_document"
-msgstr "https://terraso.org/help/how-to-make-a-story-map/"
+msgid "storyMap##form_copy"
+msgstr "Copy URL"
 
 msgctxt "url"
 msgid "storyMap##share_dialog_help"
@@ -2627,6 +2864,10 @@ msgctxt "options"
 msgid "taxonomies##no"
 msgstr "No options"
 
+msgctxt "options"
+msgid "storyMap##form_publication"
+msgstr "Publication options"
+
 msgctxt "to"
 msgid "tool##go"
 msgstr "Go to {{tool}}"
@@ -2643,6 +2884,10 @@ msgctxt "more"
 msgid "sharedData##form_step_set_dataset_dataColumns_add"
 msgstr "+ Add column"
 
+msgctxt "more"
+msgid "storyMap##dashboard_load"
+msgstr "Load more"
+
 msgctxt "bookmark"
 msgid "tool##actions"
 msgstr "Bookmark"
@@ -2654,6 +2899,14 @@ msgstr "Recommend this to my team"
 msgctxt "list"
 msgid "tools##breadcrumbs"
 msgstr "Tools"
+
+msgctxt "list"
+msgid "common##rich_text_editor_toolbar_bulleted"
+msgstr "Bulleted list"
+
+msgctxt "list"
+msgid "common##rich_text_editor_toolbar_numbered"
+msgstr "Numbered list"
 
 msgctxt "singular"
 msgid "account##form_first_name_label"
@@ -2698,8 +2951,44 @@ msgid "gis##openstreetmap_api"
 msgstr "Failed to request data from nominatim.openstreetmap.org API"
 
 msgctxt "error"
+msgid "storyMap##unpublishStoryMap.unexpected"
+msgstr "Could not unpublish your story map. Please try again."
+
+msgctxt "error"
 msgid "storyMap##form_media_add_dialog_embedded"
 msgstr "Enter a valid YouTube or Vimeo URL."
+
+msgctxt "error"
+msgid "storyMap##form_media_image"
+msgstr "Failed to load image"
+
+msgctxt "error"
+msgid "storyMap##form_media_audio"
+msgstr "Failed to load audio file"
+
+msgctxt "error"
+msgid "storyMap##form_media_video"
+msgstr "Failed to load video file"
+
+msgctxt "error"
+msgid "storyMap##form_save_status"
+msgstr "Save failed. Trying to connect…"
+
+msgctxt "error"
+msgid "storyMap##form_featured_image_read"
+msgstr "Unable to read the image file. Please try a different file."
+
+msgctxt "error"
+msgid "storyMap##form_location_add_data_layer_dialog_load"
+msgstr "We couldn't load the map layers. Please try again later."
+
+msgctxt "maps"
+msgid "navigation##story"
+msgstr "Story Maps"
+
+msgctxt "maps"
+msgid "storyMap##home_my_story"
+msgstr "My Story Maps"
 
 msgctxt "short"
 msgid "navigation##nav_label"
@@ -2708,6 +2997,10 @@ msgstr "Main"
 msgctxt "navigation"
 msgid "navigation##skip_to_main"
 msgstr "Skip to main navigation"
+
+msgctxt "navigation"
+msgid "storyMap##media"
+msgstr "Media navigation"
 
 msgctxt "cancel"
 msgid "navigation##blocked_dialog"
@@ -2738,6 +3031,10 @@ msgid "common##rich_text_editor_link_add_dialog"
 msgstr "Cancel"
 
 msgctxt "cancel"
+msgid "storyMap##media"
+msgstr "Cancel"
+
+msgctxt "cancel"
 msgid "storyMap##form_location_add_data_layer_dialog"
 msgstr "Cancel"
 
@@ -2747,7 +3044,7 @@ msgstr "Leave"
 
 msgctxt "confirm"
 msgid "storyMap##form_location_add_data_layer"
-msgstr "Add Map Layer"
+msgstr "Next"
 
 msgctxt "popover"
 msgid "landscape##home"
@@ -2770,8 +3067,16 @@ msgid "common##external"
 msgstr "Open in new window"
 
 msgctxt "link"
+msgid "storyMap##form_create_map_layer_dialog_help"
+msgstr "https://terraso.org/help/prepare-your-data-file-for-mapping/"
+
+msgctxt "link"
 msgid "storyMap##home_tools"
 msgstr "Terraso Story Maps"
+
+msgctxt "link"
+msgid "storyMap##form_short_description_edit"
+msgstr "Edit description"
 
 msgctxt "deleted"
 msgid "landscape##profile_image"
@@ -2915,6 +3220,14 @@ msgid "share##invite"
 msgstr "Check out {{name}} on Terraso and join me: {{url}}"
 
 msgctxt "text"
+msgid "storyMap##form_create_map_layer_dialog_help"
+msgstr "Learn how to prepare your file for mapping"
+
+msgctxt "text"
+msgid "storyMap##form_media_add_dialog_help"
+msgstr "Learn how to add images, videos, and audio to your story."
+
+msgctxt "text"
 msgid "storyMap##share_dialog_autocomplete_helper"
 msgstr "They will receive an email invitation to join this story map."
 
@@ -2924,7 +3237,7 @@ msgstr "Don’t have a GeoJSON file?"
 
 msgctxt "geojson"
 msgid "landscape##form_boundary_options"
-msgstr "Upload a map file. <1>Accepted file formats: {{formats}}</1>"
+msgstr "Upload a map file. <1>Accepted formats: {{formats}}</1>"
 
 msgctxt "geojson"
 msgid "gis##boundaries_file_invalid"
@@ -2951,6 +3264,10 @@ msgid "gis##invalid_kmz"
 msgstr "The file {{name}} is not a valid KMZ file"
 
 msgctxt "file"
+msgid "storyMap##form_media_add_dialog_select"
+msgstr "Select file"
+
+msgctxt "file"
 msgid "storyMap##form_location_add_data_layer_dialog_source"
 msgstr "Source file: {{filename}}"
 
@@ -2974,15 +3291,17 @@ msgctxt "save"
 msgid "common##editable_text"
 msgstr "Save"
 
+msgctxt "save"
+msgid "storyMap##form_featured_image"
+msgstr "Save"
+
+msgctxt "save"
+msgid "storyMap##form_short_description"
+msgstr "Save"
+
 msgctxt "help"
 msgid "landscape##view_map_boundaries"
 msgstr "Something wrong with the map?"
-
-msgctxt "help"
-msgid "landscape##list_map"
-msgstr ""
-"<0>Can’t find your landscape on this map? <1>Add it to Terraso</1> or "
-"<3>learn more about landscapes</3>.</0>"
 
 msgctxt "help"
 msgid "landscape##form_boundary_draw_polygon"
@@ -2996,8 +3315,11 @@ msgstr ""
 "points using the Delete button. When finished, select {{saveLabel}}."
 
 msgctxt "help"
-msgid "storyMap##tool_home"
-msgstr "<0>Want to learn how to create a story map? <1>Read a tutorial</1>.</0>"
+msgid "storyMap##form_short_description_dialog"
+msgstr ""
+"The <strong>short description</strong> will display in search engine "
+"listings and when this Story Map is shared on other "
+"platforms.<0/><1>150-160 characters recommended.</1>"
 
 msgctxt "details"
 msgid "landscape##view_map_boundaries_help"
@@ -3054,6 +3376,10 @@ msgstr "Next"
 msgctxt "next"
 msgid "sharedData##form"
 msgstr "Next"
+
+msgctxt "next"
+msgid "storyMap##media"
+msgstr "Next media"
 
 msgctxt "select"
 msgid "landscape##form_location"
@@ -3230,6 +3556,18 @@ msgid "landscape##profile_profile_card_profile_image"
 msgstr "Photo of {{name}} landscape"
 
 msgctxt "alt"
+msgid "storyMap##media_edit"
+msgstr "Edit alt text"
+
+msgctxt "alt"
+msgid "storyMap##media_add"
+msgstr "Add alt text"
+
+msgctxt "alt"
+msgid "storyMap##form_featured_image_preview"
+msgstr "Featured image preview"
+
+msgctxt "alt"
 msgid "storyMap##form_location_helper_text_step_1_image"
 msgstr ""
 "A screenshot of the Guyana map in the Set Map Location screen. The location "
@@ -3319,6 +3657,10 @@ msgctxt "file-too-large"
 msgid "storyMap##upload_rejected"
 msgstr "{{rejectedFiles}} cannot be added because the file is too large."
 
+msgctxt "cant-parse"
+msgid "sharedData##upload_rejected"
+msgstr "{{rejectedFiles}} cannot be added because the file(s) could not be parsed."
+
 msgctxt "ALL"
 msgid "sharedData##share_file_dialog_share_access_type"
 msgstr "Anyone with link"
@@ -3377,6 +3719,10 @@ msgctxt "done"
 msgid "share##copy_embed_button"
 msgstr "Code copied"
 
+msgctxt "done"
+msgid "storyMap##media"
+msgstr "Done"
+
 msgctxt "extension"
 msgid "sharedData##invalid"
 msgstr ""
@@ -3409,6 +3755,10 @@ msgctxt "delete"
 msgid "sharedData##visualization_confirm"
 msgstr "Delete map"
 
+msgctxt "delete"
+msgid "storyMap##media"
+msgstr "Delete"
+
 msgctxt "dataset.dataColumns.option"
 msgid "sharedData##form_step_set"
 msgstr "Column display selection"
@@ -3422,6 +3772,10 @@ msgid "sharedData##form_step_set_dataset.invalid"
 msgstr ""
 "It looks like the column you’ve selected has at least one invalid "
 "$t(gis.{{coordinate}}) coordinate. Review and try again."
+
+msgctxt "dataset.mapTitle"
+msgid "sharedData##form_step_set"
+msgstr "title"
 
 msgctxt "dataset.latitude"
 msgid "sharedData##form_step_set"
@@ -3466,6 +3820,14 @@ msgstr "Published on {{date}}"
 msgctxt "descriptionn"
 msgid "sharedData##form_step_set_dataset_step_lat_lng"
 msgstr "Select the latitude and longitude columns from your dataset."
+
+msgctxt "only"
+msgid "sharedData##form_step_visualize_step_description_symbols"
+msgstr "Choose how symbols will appear on the map."
+
+msgctxt "only"
+msgid "sharedData##form_step_visualize_step_description_polygons"
+msgstr "Choose how polygons will appear on the map."
 
 msgctxt "config"
 msgid "sharedData##added_visualization"
@@ -3517,10 +3879,6 @@ msgctxt "zero"
 msgid "sharedData##tab_links"
 msgstr "Share Links"
 
-msgctxt "zero"
-msgid "storyMap##form_location_add_data_layer_dialog_layers_count"
-msgstr "You haven’t created any maps in Terraso. Make a map in a group or landscape."
-
 msgctxt "links"
 msgid "sharedData##tab"
 msgstr "Share Links ({{count}})"
@@ -3544,6 +3902,10 @@ msgstr "Add Link"
 msgctxt "add"
 msgid "common##rich_text_editor_toolbar_link"
 msgstr "Link"
+
+msgctxt "add"
+msgid "storyMap##media"
+msgstr "Add media"
 
 msgctxt "add"
 msgid "storyMap##form_chapter"
@@ -3591,7 +3953,7 @@ msgstr "Terraso"
 
 msgctxt "logoText"
 msgid "common##terraso"
-msgstr "Logo: Terraso"
+msgstr "Logo: Terraso Story Maps"
 
 msgctxt "code"
 msgid "common##not_found_error"
@@ -3603,7 +3965,13 @@ msgstr "Code to embed the {{item}}:"
 
 msgctxt "format"
 msgid "common##drop_zone"
-msgstr "Accepted file formats: {{extensions}}"
+msgstr "Accepted formats: {{extensions}}"
+
+msgctxt "format"
+msgid "storyMap##drop_zone"
+msgstr ""
+"Accepted formats: .geojson, .gpx, .kml, .kmz, csv, .xls, .xlsx, .zip (Esri "
+"shapefiles only)"
 
 msgctxt "clear"
 msgid "common##table_search_filter"
@@ -3612,6 +3980,10 @@ msgstr "Clear search"
 msgctxt "clear"
 msgid "gis##map_search"
 msgstr "Clear search"
+
+msgctxt "clear"
+msgid "storyMap##form_short_description"
+msgstr "Clear"
 
 msgctxt "page"
 msgid "common##table_pagination_previous"
@@ -3645,9 +4017,25 @@ msgctxt "italic"
 msgid "common##rich_text_editor_toolbar"
 msgstr "Italic"
 
+msgctxt "highlight"
+msgid "common##rich_text_editor_toolbar"
+msgstr "Highlight"
+
+msgctxt "body"
+msgid "common##rich_text_editor_toolbar"
+msgstr "Paragraph"
+
+msgctxt "heading"
+msgid "common##rich_text_editor_toolbar"
+msgstr "Heading"
+
 msgctxt "menu"
 msgid "common##vertical"
 msgstr "More options"
+
+msgctxt "menu"
+msgid "storyMap##form_unpublish"
+msgstr "Unpublish"
 
 msgctxt "subject"
 msgid "share##invite"
@@ -3664,6 +4052,10 @@ msgstr "Enter a valid email address."
 msgctxt "invalid"
 msgid "form##validation_url"
 msgstr "Enter a valid web address."
+
+msgctxt "invalid"
+msgid "storyMap##form_featured_image"
+msgstr "Upload images with one of the following extensions: {{extensions}}"
 
 msgctxt "unexpected"
 msgid "form##validation_field_invalid"
@@ -3749,6 +4141,114 @@ msgctxt "streets"
 msgid "gis##mapbox_style"
 msgstr "Streets and topography"
 
+msgctxt "unavailable"
+msgid "storyMap##media"
+msgstr "Media unavailable"
+
+msgctxt "unavailable"
+msgid "storyMap##media_video"
+msgstr "Video preview unavailable"
+
+msgctxt "unavailable"
+msgid "storyMap##media_waveform"
+msgstr "Audio preview unavailable. You can still play the audio."
+
+msgctxt "unavailable"
+msgid "storyMap##media_waveform_preview"
+msgstr "Audio preview unavailable"
+
+msgctxt "viewer"
+msgid "storyMap##media_close"
+msgstr "Close media viewer"
+
+msgctxt "actions"
+msgid "storyMap##media_collection"
+msgstr "Media collection actions"
+
+msgctxt "actions"
+msgid "storyMap##media_current"
+msgstr "Current media actions"
+
+msgctxt "here"
+msgid "storyMap##media_drop"
+msgstr "Drop here"
+
+msgctxt "previous"
+msgid "storyMap##media"
+msgstr "Previous media"
+
+msgctxt "position"
+msgid "storyMap##media"
+msgstr "Media position"
+
+msgctxt "source"
+msgid "storyMap##media_crop"
+msgstr "Crop source"
+
+msgctxt "zoom"
+msgid "storyMap##media"
+msgstr "Zoom"
+
+msgctxt "image"
+msgid "storyMap##media_fit"
+msgstr "Fit image"
+
+msgctxt "image"
+msgid "site##default"
+msgstr "/favicon.png"
+
+msgctxt "reached"
+msgid "storyMap##media_limit"
+msgstr "Maximum of 6 media items per chapter."
+
+msgctxt "crop"
+msgid "storyMap##media"
+msgstr "Crop"
+
+msgctxt "role"
+msgid "storyMap##media_crop_editor"
+msgstr "image editor"
+
+msgctxt "role"
+msgid "collaboration##members_list_column"
+msgstr "Role"
+
+msgctxt "earlier"
+msgid "storyMap##media_move"
+msgstr "Move earlier"
+
+msgctxt "later"
+msgid "storyMap##media_move"
+msgstr "Move later"
+
+msgctxt "as"
+msgid "storyMap##media_display"
+msgstr "Display media as"
+
+msgctxt "carousel"
+msgid "storyMap##media_display"
+msgstr "Display as carousel"
+
+msgctxt "gallery"
+msgid "storyMap##media_display"
+msgstr "Display as gallery"
+
+msgctxt "expand"
+msgid "storyMap##media"
+msgstr "Expand {{label}}"
+
+msgctxt "open"
+msgid "storyMap##media"
+msgstr "Open {{label}}"
+
+msgctxt "open"
+msgid "storyMap##form_right_sidebar"
+msgstr "Open right sidebar"
+
+msgctxt "for"
+msgid "storyMap##media_actions"
+msgstr "Actions for {{label}}"
+
 msgctxt "type"
 msgid "storyMap##item"
 msgstr "Story Map"
@@ -3756,6 +4256,26 @@ msgstr "Story Map"
 msgctxt "byline"
 msgid "storyMap##form"
 msgstr "By $t(user.full_name)"
+
+msgctxt "map"
+msgid "storyMap##unpublished_story"
+msgstr "Story map unpublished. Your draft is kept."
+
+msgctxt "map"
+msgid "storyMap##deleted_story"
+msgstr "<strong>{{title}}</strong> was deleted"
+
+msgctxt "map"
+msgid "storyMap##update_story"
+msgstr "<strong>{{title}}</strong> story map has been updated."
+
+msgctxt "map"
+msgid "storyMap##added_story"
+msgstr "<strong>{{title}}</strong> story map has been saved."
+
+msgctxt "map"
+msgid "collaboration##entity_type_story"
+msgstr "story map"
 
 msgctxt "close"
 msgid "storyMap##form_preview"
@@ -3765,17 +4285,89 @@ msgctxt "close"
 msgid "storyMap##form_media_add_dialog"
 msgstr "Cancel"
 
+msgctxt "close"
+msgid "storyMap##form_right_sidebar"
+msgstr "Close right sidebar"
+
 msgctxt "blank"
 msgid "storyMap##form_preview_title"
 msgstr "You are previewing"
 
 msgctxt "blank"
 msgid "storyMap##form_location_dialog_title"
-msgstr "Set map location"
+msgstr "Edit map"
+
+msgctxt "blank"
+msgid "storyMap##form_create_map_layer_dialog_title"
+msgstr "Create a map layer"
 
 msgctxt "blank"
 msgid "storyMap##form_location_add_data_layer_dialog_title"
 msgstr "Add a map layer to chapter"
+
+msgctxt "theme##theme-1"
+msgid "storyMap##form"
+msgstr ""
+"Background dark blue.\n"
+"Text white.\n"
+"Hyperlink light blue.\n"
+"Highlight yellow."
+
+msgctxt "theme##theme-2"
+msgid "storyMap##form"
+msgstr ""
+"Background pale blue.\n"
+"Text dark blue.\n"
+"Hyperlink medium blue.\n"
+"Highlight light blue."
+
+msgctxt "theme##theme-3"
+msgid "storyMap##form"
+msgstr ""
+"Background dark brown.\n"
+"Text cream.\n"
+"Hyperlink peach.\n"
+"Highlight greenish-blue."
+
+msgctxt "theme##theme-4"
+msgid "storyMap##form"
+msgstr ""
+"Background cream.\n"
+"Text dark brown.\n"
+"Hyperlink rust orange.\n"
+"Highlight tan."
+
+msgctxt "theme##theme-5"
+msgid "storyMap##form"
+msgstr ""
+"Background dark green.\n"
+"Text pale green.\n"
+"Hyperlink medium green.\n"
+"Highlight yellow."
+
+msgctxt "theme##theme-6"
+msgid "storyMap##form"
+msgstr ""
+"Background off-white.\n"
+"Text dark green.\n"
+"Hyperlink green.\n"
+"Highlight light pink."
+
+msgctxt "theme##theme-7"
+msgid "storyMap##form"
+msgstr ""
+"Background white.\n"
+"Text charcoal.\n"
+"Hyperlink medium blue.\n"
+"Highlight pale yellow."
+
+msgctxt "theme##theme-8"
+msgid "storyMap##form"
+msgstr ""
+"Background dark gray.\n"
+"Text white.\n"
+"Hyperlink light blue.\n"
+"Highlight pale yellow."
 
 msgctxt "buttons"
 msgid "storyMap##form_chapter_alignment"
@@ -3801,6 +4393,10 @@ msgctxt "down"
 msgid "storyMap##form_chapter_move"
 msgstr "Move Chapter Down"
 
+msgctxt "untitled"
+msgid "storyMap##form"
+msgstr "Untitled"
+
 msgctxt "outline"
 msgid "storyMap##view_title"
 msgstr "Outline"
@@ -3811,7 +4407,7 @@ msgstr "Terraso Story Maps"
 
 msgctxt "create"
 msgid "storyMap##home"
-msgstr "Create new story map"
+msgstr "Make a Story Map"
 
 msgctxt "edited"
 msgid "storyMap##home_last"
@@ -3833,25 +4429,49 @@ msgctxt "accept"
 msgid "storyMap##home"
 msgstr "Accept"
 
-msgctxt "map"
-msgid "storyMap##deleted_story"
-msgstr "<strong>{{title}}</strong> was deleted"
-
-msgctxt "map"
-msgid "storyMap##update_story"
-msgstr "<strong>{{title}}</strong> story map has been updated."
-
-msgctxt "map"
-msgid "storyMap##added_story"
-msgstr "<strong>{{title}}</strong> story map has been saved."
-
 msgctxt "media"
 msgid "storyMap##form_add_dialog_link_media"
 msgstr "Link to a YouTube or Vimeo video"
 
+msgctxt "helper"
+msgid "storyMap##form_media_add_dialog_dropzone"
+msgstr "Supported files: images, audio, and video."
+
+msgctxt "default"
+msgid "storyMap##form_media_file"
+msgstr "Media file"
+
+msgctxt "tutorials"
+msgid "storyMap##home"
+msgstr "Story map tutorials"
+
 msgctxt "by"
 msgid "storyMap##tool_home_examples"
 msgstr "By $t(user.full_name)"
+
+msgctxt "saving"
+msgid "storyMap##form_save_status"
+msgstr "Saving…"
+
+msgctxt "saving"
+msgid "storyMap##form_location_add_data_layer"
+msgstr "Saving…"
+
+msgctxt "saved"
+msgid "storyMap##form_save_status"
+msgstr "Draft saved"
+
+msgctxt "dimensions"
+msgid "storyMap##form_featured_image_recommended"
+msgstr "Recommended dimensions: {{width}} x {{height}} pixels"
+
+msgctxt "copied"
+msgid "storyMap##form_url"
+msgstr "Copied!"
+
+msgctxt "published"
+msgid "storyMap##form_status"
+msgstr "Published"
 
 msgctxt "published"
 msgid "storyMap##update_story_map"
@@ -3868,8 +4488,28 @@ msgstr ""
 "again."
 
 msgctxt "draft"
+msgid "storyMap##form_status"
+msgstr "Draft"
+
+msgctxt "draft"
 msgid "storyMap##terraso_api.title.required"
 msgstr "Could not save your draft without a title. Enter a title and try again."
+
+msgctxt "long"
+msgid "storyMap##form_short_description_error_too"
+msgstr "Description must be {{maxLength}} characters or less"
+
+msgctxt "share"
+msgid "storyMap##published_action_bar"
+msgstr "Share story map"
+
+msgctxt "join"
+msgid "storyMap##published_action_bar"
+msgstr "<1>Join Terraso</1> and create your own story maps for free."
+
+msgctxt "result"
+msgid "storyMap##form_location_dialog_geocoder_coordinate"
+msgstr "Coordinates: {{latitude}}, {{longitude}}"
 
 msgctxt "header"
 msgid "storyMap##embed"
@@ -3878,6 +4518,10 @@ msgstr "View Story Map on"
 msgctxt "rejected"
 msgid "storyMap##upload"
 msgstr "The file cannot be added."
+
+msgctxt "instructions"
+msgid "storyMap##drop_zone"
+msgstr "Drag and drop your map file or select one from your device."
 
 msgctxt "step"
 msgid "storyMap##form_location_helper_text"
@@ -3903,15 +4547,31 @@ msgctxt "current"
 msgid "storyMap##form_location_add_data_layer"
 msgstr "Map Layer: <1>{{title}}</1>"
 
-msgctxt "subtitle"
-msgid "storyMap##form_location_add_data_layer_dialog"
-msgstr "Select a map from your landscape or group"
-
-msgctxt "restricted"
-msgid "storyMap##form_location_add_data_layer_dialog"
+msgctxt "MAP"
+msgid "storyMap##form_location_add_data_layer_dialog_select_tab##STORY"
 msgstr ""
-"This map has restricted access. Adding it to a story map will make it "
-"public. Consulting with $t(user.full_name) is recommended."
+"This story map doesn't contain any map layers yet. Upload a new file above "
+"or select a layer from your groups or landscapes."
+
+msgctxt "tab##GROUP"
+msgid "storyMap##form_location_add_data_layer_dialog_select"
+msgstr "No maps have been made in your groups yet."
+
+msgctxt "tab##LANDSCAPE"
+msgid "storyMap##form_location_add_data_layer_dialog_select"
+msgstr "No maps have been made in your landscapes yet."
+
+msgctxt "tab"
+msgid "storyMap##form_location_add_data_layer_dialog_story_map"
+msgstr "This Story Map"
+
+msgctxt "tab"
+msgid "storyMap##form_location_add_data_layer_dialog_group"
+msgstr "My Groups"
+
+msgctxt "tab"
+msgid "storyMap##form_location_add_data_layer_dialog_landscape"
+msgstr "My Landscapes"
 
 msgctxt "processing"
 msgid "storyMap##form_location_add_data_layer_dialog"
@@ -3948,16 +4608,8 @@ msgstr "{{names, list}} have been invited to edit."
 msgctxt "validation"
 msgid "storyMap##approveMembership.update_not_allowed_permissions"
 msgstr ""
-"You can't accept the invitation to edit “{{storyMapTitle}}.” You must log "
+"You can't accept the invitation to edit “{{storyMapTitle}}.” You must sign "
 "in using the email address shown in the invitation."
-
-msgctxt "image"
-msgid "site##default"
-msgstr "/favicon.png"
-
-msgctxt "role"
-msgid "collaboration##members_list_column"
-msgstr "Role"
 
 msgctxt "approve"
 msgid "collaboration##members_list_pending"

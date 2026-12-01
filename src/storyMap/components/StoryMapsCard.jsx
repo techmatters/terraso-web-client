@@ -144,7 +144,7 @@ const StoryMapsCard = ({
       {isFeatureCard && (
         <Button
           component="a"
-          href="https://terraso.org/help/"
+          href="https://terraso.org/help/how-to-make-a-story-map/"
           target="_blank"
           rel="noopener noreferrer"
           variant="text"
