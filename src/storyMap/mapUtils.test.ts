@@ -277,17 +277,28 @@ test('legacy bounds chapters keep main expansion and no padding', () => {
   expect(options.padding).toEqual(NO_PADDING);
 });
 
-test('legacy no-bounds chapters keep main center/zoom behavior', () => {
-  const map = makeMap();
-  const location: MapPosition = {
+// main cropped the 40% covered by the card and, on mobile, skipped the 2/3
+// re-expansion, so legacy no-bounds chapters framed the cropped strip.
+const LEGACY_CROP_BOUNDS: MapBounds = [
+  -71.630859, 40.145289, -55.810547, 49.468124,
+];
+
+const legacyNoBoundsLocation = () =>
+  ({
     center: { lng: -69, lat: 45 },
     zoom: 5,
     pitch: 0,
     bearing: 0,
     bounds: undefined,
-  } as unknown as MapPosition;
+  }) as unknown as MapPosition;
+
+test('legacy no-bounds chapters keep main desktop framing', () => {
+  const map = makeMap();
   transition(map, {
-    config: configWith({ alignment: 'left', location }),
+    config: configWith({
+      alignment: 'left',
+      location: legacyNoBoundsLocation(),
+    }),
     padding: LEFT_PADDING,
     alignment: 'left',
   });
@@ -299,6 +310,51 @@ test('legacy no-bounds chapters keep main center/zoom behavior', () => {
   expect(options.center).toEqual(expected.center);
   expect(options.zoom).toBeCloseTo(expected.zoom, 10);
   expect(options.padding).toEqual(NO_PADDING);
+});
+
+test('legacy no-bounds chapters keep main mobile framing', () => {
+  const map = makeMap();
+  transition(map, {
+    config: configWith({
+      alignment: 'left',
+      location: legacyNoBoundsLocation(),
+    }),
+    alignment: 'center',
+    mapDimensions: { width: 390, height: 300 },
+  });
+
+  const expected = viewport(LEGACY_CROP_BOUNDS, [390, 300]);
+  const options = cameraOptions(map);
+  const center = options.center as [number, number];
+
+  expect(center[0]).toBeCloseTo(expected.center[0], 4);
+  expect(center[1]).toBeCloseTo(expected.center[1], 4);
+  expect(options.zoom).toBeCloseTo(expected.zoom, 6);
+  expect(options.padding).toEqual(NO_PADDING);
+});
+
+test('legacy no-bounds mobile framing mirrors the alignment', () => {
+  const cameraFor = (alignment: ChapterAlignment) => {
+    const map = makeMap();
+    transition(map, {
+      config: configWith({ alignment, location: legacyNoBoundsLocation() }),
+      alignment: 'center',
+      mapDimensions: { width: 390, height: 300 },
+    });
+    const options = cameraOptions(map);
+    return {
+      center: options.center as [number, number],
+      zoom: options.zoom as number,
+    };
+  };
+
+  const left = cameraFor('left');
+  const right = cameraFor('right');
+  const centered = cameraFor('center');
+
+  expect(left.zoom).toBeCloseTo(right.zoom, 10);
+  expect(left.center[0]).toBeGreaterThan(centered.center[0]);
+  expect(right.center[0]).toBeLessThan(centered.center[0]);
 });
 
 test('padding is interpolated by the camera move', () => {

@@ -96,12 +96,17 @@ export const cameraFromViewport = (
  * - saved viewport -> new camera path, measured padding
  * - old bounds     -> main parity, no padding
  * - old no-bounds  -> main parity, no padding
+ *
+ * `chapterAlignment` is the chapter's saved alignment, used to reproduce main's
+ * card crop for legacy locations. It only differs from `alignment` on mobile,
+ * where the rendered alignment is forced to 'center'.
  */
 export const targetForLocation = (
   location: MapPosition,
   alignment: ChapterAlignment,
   mapDimensions: { width: number; height: number },
-  measuredPadding: MapPadding
+  measuredPadding: MapPadding,
+  chapterAlignment: ChapterAlignment = alignment
 ): ResolvedCamera | null => {
   const viewportCamera = cameraFromViewport(
     location,
@@ -116,5 +121,10 @@ export const targetForLocation = (
     return legacyBoundsTarget(location, alignment, mapDimensions);
   }
 
-  return legacyCenterZoomTarget(location, mapDimensions);
+  return legacyCenterZoomTarget(
+    location,
+    chapterAlignment,
+    alignment,
+    mapDimensions
+  );
 };

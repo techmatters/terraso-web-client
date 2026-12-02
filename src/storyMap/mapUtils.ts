@@ -172,7 +172,8 @@ const startCameraTransition = (
       transition.location,
       alignment,
       mapDimensions,
-      padding
+      padding,
+      'alignment' in transition ? transition.alignment : 'center'
     );
 
     if (camera) {

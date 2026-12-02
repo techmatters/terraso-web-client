@@ -31,8 +31,35 @@ const DEFAULT_ASSUMED_CLIENT_WIDTH = 1200;
 const DEFAULT_ASSUMED_CLIENT_HEIGHT = 600;
 
 /**
+ * The old crop of the area covered by the chapter card, kept only for legacy
+ * locations. `main` assumed the card covered 40% of the width.
+ */
+const cropBoundsForAlignment = (
+  bounds: MapBounds,
+  alignment: ChapterAlignment
+): MapBounds => {
+  if (!alignment || alignment === 'center') {
+    return bounds;
+  }
+
+  const [swLng, swLat, neLng, neLat] = bounds;
+  const lngRange = neLng - swLng;
+
+  if (alignment === 'left') {
+    // Crop out lefthand 40% - shift west bound eastward
+    return [swLng + lngRange * 0.4, swLat, neLng, neLat];
+  }
+  if (alignment === 'right') {
+    // Crop out righthand 40% - shift east bound westward
+    return [swLng, swLat, neLng - lngRange * 0.4, neLat];
+  }
+
+  return bounds;
+};
+
+/**
  * The old full-canvas bounds expansion, kept only for legacy locations.
- * `main` assumed the chapter card covered 40% of the width.
+ * `main` expanded by a further 2/3, which exactly cancels the crop above.
  */
 const expandBoundsForDisplay = (
   bounds: MapBounds,
@@ -85,12 +112,16 @@ export const legacyBoundsTarget = (
 
 /**
  * Old no-bounds chapters: reproduce main exactly.
- * Backfill bounds from center/zoom at 1200x600, fit to the full canvas,
- * and never pass padding. The old crop+expand pair cancels, so this is also
- * equivalent to the stored center/zoom scaled by the viewer/editor ratio.
+ * Backfill bounds from center/zoom at 1200x600, crop the area covered by the
+ * card using the chapter's own alignment, then re-expand using the rendered
+ * alignment. The crop and the expansion cancel on desktop; on mobile the
+ * rendered alignment is 'center', so main framed only the cropped strip.
+ * Both steps are intentional - do not "simplify" them into one.
  */
 export const legacyCenterZoomTarget = (
   location: MapPosition,
+  chapterAlignment: ChapterAlignment,
+  displayAlignment: ChapterAlignment,
   mapDimensions: { width: number; height: number }
 ): ResolvedCamera | null => {
   if (!Number.isFinite(location.zoom) || !location.center) {
@@ -103,8 +134,12 @@ export const legacyCenterZoomTarget = (
     [DEFAULT_ASSUMED_CLIENT_WIDTH, DEFAULT_ASSUMED_CLIENT_HEIGHT],
     512
   );
+  const displayBounds = expandBoundsForDisplay(
+    cropBoundsForAlignment(bounds, chapterAlignment),
+    displayAlignment
+  );
   const viewport = geoViewport.viewport(
-    bounds,
+    displayBounds,
     [mapDimensions.width, mapDimensions.height],
     { allowAntiMeridian: true, allowFloat: true, tileSize: 512 }
   );
