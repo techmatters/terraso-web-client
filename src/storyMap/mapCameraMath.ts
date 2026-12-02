@@ -30,7 +30,7 @@ import type {
   ResolvedCamera,
 } from 'terraso-web-client/storyMap/storyMapTypes';
 
-const MAX_SAVED_VIEWPORT_PX = 4096;
+const MAX_SAVED_VIEWPORT_PX = 8192;
 
 const safeDimensions = (
   mapDimensions: { height: number; width: number },
@@ -48,10 +48,13 @@ const isValidViewport = (
     Number.isFinite(viewport.width) &&
     Number.isFinite(viewport.height) &&
     viewport.width > 0 &&
-    viewport.height > 0 &&
-    viewport.width <= MAX_SAVED_VIEWPORT_PX &&
-    viewport.height <= MAX_SAVED_VIEWPORT_PX
+    viewport.height > 0
   );
+
+const clampedViewport = (viewport: MapViewport): MapViewport => ({
+  width: Math.min(viewport.width, MAX_SAVED_VIEWPORT_PX),
+  height: Math.min(viewport.height, MAX_SAVED_VIEWPORT_PX),
+});
 
 const hasBounds = (
   location: MapPosition
@@ -75,11 +78,9 @@ export const cameraFromViewport = (
     return null;
   }
 
+  const saved = clampedViewport(location.viewport);
   const safe = safeDimensions(mapDimensions, padding);
-  const scale = Math.min(
-    safe.width / location.viewport.width,
-    safe.height / location.viewport.height
-  );
+  const scale = Math.min(safe.width / saved.width, safe.height / saved.height);
 
   const target: CameraTarget = {
     center: [location.center.lng, location.center.lat],
