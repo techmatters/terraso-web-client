@@ -65,11 +65,11 @@ overwrite each other, which is fine for iteration but useless for comparison.
 
 `<key>` is `git rev-parse HEAD`, plus `-dirty` when the working tree has changes, plus
 `-run<N>` when `VISUAL_RUN` is set. `.screenshots/`, `build-visual/` and `report/` are
-gitignored. Example from the phase 0 acceptance runs:
+gitignored. The phase 0 acceptance runs produced:
 
 ```
-.screenshots/50cd2693b510e119d8044ae324fdf2fb9c31d468-dirty-run1/desktop/spike/Map.png
-.screenshots/50cd2693b510e119d8044ae324fdf2fb9c31d468-dirty-run2/desktop/spike/Map.png
+.screenshots/17bf00b71c39644d83e809de9c72c0abf044f0cf-run1/desktop/spike/Map.png
+.screenshots/17bf00b71c39644d83e809de9c72c0abf044f0cf-run2/desktop/spike/Map.png
 ```
 
 `index.json` is written by `globalTeardown` from per-worker `index.<workerIndex>.json`
