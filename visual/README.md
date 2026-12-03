@@ -161,14 +161,16 @@ What makes it deterministic:
 
 ## Decisions and deviations from the phase 0 plan
 
-- **Two-stage entry (`visual/main.ts`).** `src/config.ts` calls `setAPIConfig()`
+- **Single static entry (`visual/main.ts`).** `src/config.ts` calls `setAPIConfig()`
   for `terraso-client-shared`, and parts of the shared package read that config while
-  modules are being evaluated. Statically importing `./gallery` from the HTML entry
-  lets the repo's import sorter put app modules first (e.g. `terrasoApi/store` ahead of
-  `terraso-web-client/config`), which throws
-  `Client did not configure Terraso API before starting` and never defines
-  `window.mount`. `main.ts` imports `terraso-web-client/config` and then
-  `import('./gallery')`, so the order is guaranteed regardless of import sorting.
+  modules are being evaluated, so `terraso-web-client/config` must be evaluated first.
+  `main.ts` lists it before `import './gallery'` with `// prettier-ignore` guards, and
+  both are static imports so `window.mount` exists by the `load` event (Playwright's
+  built-in `mount` fixture evaluates immediately after `page.goto`).
+- **`sideEffects` in `package.json` must include `visual/**`.** The package declares
+  `"sideEffects": ["src/config.ts"]`, which makes every other module side-effect-free
+  to Rollup. Without `visual/**` in that list, `import './gallery'` is tree-shaken out
+  of the build and the gallery never defines `window.mount`.
 - **`mode: 'visual'`** in `vite.visual.config.ts` (plus `envDir` pointed at the repo root)
   is what makes Vite load `.env.visual`; without it the token would be `undefined`.
 - **`define: { 'import.meta.env.ENV': 'visual' }`** — `src/monitoring/analytics.js`
@@ -186,9 +188,10 @@ What makes it deterministic:
 - **Material Icons font skipped** (not used by the app source).
 - **`Noto Sans Regular` glyphs**, not `Open Sans Regular` (the documented URL 404s).
 - **`projection="mercator"`** rather than the app default `globe`, for determinism.
-- **`mount` fixture is ours** (`visual/fixtures/mount.ts`): Playwright's built-in
-  component-testing `mount()` expects a CT config/component index, whereas the agreed
-  architecture is a gallery page we control. The test-facing API is the same.
+- **Playwright's built-in `mount()` fixture** is used (Playwright >= 1.62). The
+  gallery exposes `window.mount({ story, props })` / `window.unmount()` exactly as the
+  fixture expects; `visual/fixtures/index.ts` only merges the Mapbox routing fixture
+  on top of the stock `test`.
 - **`eslint.config.js` gained an override** for `visual/**` and `tests/visual/**`:
   relative imports are natural here, and Playwright's `use(...)` fixture callback trips
   `react-hooks/rules-of-hooks`. Also added `build-visual/**` to the global ignores.

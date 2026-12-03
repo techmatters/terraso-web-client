@@ -16,10 +16,11 @@
  */
 
 import { test as mapboxTest } from './mapbox';
-import { test as mountTest } from './mount';
 import { expect, mergeTests } from '@playwright/test';
 
 export { blockedRequests } from './mapbox';
 export { expect };
 
-export const test = mergeTests(mapboxTest, mountTest);
+// `mount` is Playwright's built-in component-testing fixture; we only add the
+// Mapbox routing fixture on top of it.
+export const test = mergeTests(mapboxTest);

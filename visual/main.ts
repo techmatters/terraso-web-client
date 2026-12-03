@@ -15,18 +15,12 @@
  * along with this program. If not, see https://www.gnu.org/licenses/.
  */
 
-// Gallery entry point, loaded from visual/index.html.
+// Static entry so `window.mount` exists by the time the `load` event fires;
+// Playwright's built-in `mount` fixture evaluates immediately after navigation.
 //
-// `src/config.ts` calls `setAPIConfig()` for terraso-client-shared, and parts of
-// the shared package read that config while modules are being evaluated. With a
-// static `import './gallery'` the import sorter is free to evaluate app modules
-// first (and it does), which throws "Client did not configure Terraso API
-// before starting" before `window.mount` is ever defined. Importing the gallery
-// dynamically guarantees config is evaluated first.
-
+// The config import must stay first: `terraso-client-shared` reads its API
+// config while its modules are evaluated, and throws otherwise.
+// prettier-ignore
 import 'terraso-web-client/config';
-
-import('./gallery').catch(error => {
-  // Fails the waiting `mount` fixture; the reason shows up in the console.
-  console.error('[visual] failed to load the gallery', error);
-});
+// prettier-ignore
+import './gallery';

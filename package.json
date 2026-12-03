@@ -4,7 +4,9 @@
   "version": "0.1.0",
   "private": true,
   "sideEffects": [
-    "src/config.ts"
+    "src/config.ts",
+    "visual/**",
+    "visual/**/*.css"
   ],
   "dependencies": {
     "@emotion/styled": "^11.14.1",
