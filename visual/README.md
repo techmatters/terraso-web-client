@@ -83,8 +83,8 @@ overwrite each other, which is fine for iteration but useless for comparison.
   enumeration test. Later phases can diff it against `index.json` to detect stories that
   never got a screenshot.
 - `run.json` is written by `globalTeardown` and records `store`, `gitSha`, `dirty`,
-  `node`, `playwright`, `platform`, `arch`, project viewports and `visualRun`
-  (`VISUAL_RUN`).
+  `node`, `playwright`, `platform`, `arch`, project viewports under `projects`, and
+  `VISUAL_RUN`.
 
 `index.json` is written by `globalTeardown` from per-worker `index.<workerIndex>.json`
 fragments, so `fullyParallel` runs never race on a single file.

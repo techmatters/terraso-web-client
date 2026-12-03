@@ -96,6 +96,6 @@ export const collectRunManifest = (config?: ConfigLike) => {
     platform: process.platform,
     arch: process.arch,
     projects,
-    visualRun: process.env.VISUAL_RUN ?? null,
+    VISUAL_RUN: process.env.VISUAL_RUN ?? null,
   };
 };
