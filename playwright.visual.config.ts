@@ -15,7 +15,7 @@
  * along with this program. If not, see https://www.gnu.org/licenses/.
  */
 
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4173;
 const BASE_URL = `http://localhost:${PORT}`;
@@ -52,6 +52,22 @@ export default defineConfig({
           ],
         },
       },
+    },
+    {
+      // Chromium: Playwright ignores `isMobile` for Firefox, and the app's
+      // mobile layout cares about the device pixel ratio/viewport.
+      name: 'mobile',
+      use: {
+        ...devices['Pixel 7'],
+        launchOptions: {
+          args: [
+            '--enable-unsafe-swiftshader',
+            '--use-gl=angle',
+            '--use-angle=swiftshader',
+          ],
+        },
+      },
+      testIgnore: ['**/spike.spec.ts', '**/editor.spec.ts'],
     },
   ],
   webServer: {

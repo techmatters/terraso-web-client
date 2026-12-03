@@ -15,9 +15,10 @@
  * along with this program. If not, see https://www.gnu.org/licenses/.
  */
 
-import { readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { screenshotsDir, storeKey } from './store';
+import { collectRunManifest, runFile, screenshotsDir, storeKey } from './store';
+import type { FullConfig } from '@playwright/test';
 
 const WORKER_INDEX = /^index\.\d+\.json$/;
 
@@ -59,11 +60,17 @@ const merge = async (project: string) => {
   );
 };
 
-const globalTeardown = async () => {
+const globalTeardown = async (config: FullConfig) => {
   const projects = await listDirs(screenshotsDir);
   for (const project of projects) {
     await merge(project);
   }
+
+  await mkdir(screenshotsDir, { recursive: true });
+  await writeFile(
+    runFile,
+    `${JSON.stringify(collectRunManifest(config), null, 2)}\n`
+  );
 };
 
 export default globalTeardown;

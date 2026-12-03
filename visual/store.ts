@@ -16,6 +16,7 @@
  */
 
 import { execSync } from 'node:child_process';
+import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -24,10 +25,12 @@ export const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const git = (args: string) =>
   execSync(`git ${args}`, { cwd: repoRoot, encoding: 'utf8' }).trim();
 
+export const gitSha = git('rev-parse HEAD');
+export const dirty = git('status --porcelain').length > 0;
+
 const buildStoreKey = () => {
-  const base = process.env.VISUAL_STORE || git('rev-parse HEAD');
-  let key = base;
-  if (git('status --porcelain')) {
+  let key = process.env.VISUAL_STORE || gitSha;
+  if (dirty) {
     key += '-dirty';
   }
   if (process.env.VISUAL_RUN) {
@@ -40,5 +43,59 @@ export const storeKey = buildStoreKey();
 
 export const screenshotsDir = path.join(repoRoot, '.screenshots', storeKey);
 
+export const storiesFile = path.join(screenshotsDir, 'stories.json');
+
+export const runFile = path.join(screenshotsDir, 'run.json');
+
 export const projectScreenshotsDir = (project: string) =>
   path.join(screenshotsDir, project);
+
+// ------------------------------------------------------------- run manifest
+
+type Viewport = { width: number; height: number };
+
+type ConfigLike = {
+  use?: { viewport?: Viewport | null };
+  projects?: {
+    name: string;
+    use?: { viewport?: Viewport | null };
+  }[];
+};
+
+const require = createRequire(import.meta.url);
+
+const playwrightVersion = () => {
+  try {
+    return (require('@playwright/test/package.json') as { version: string })
+      .version;
+  } catch {
+    return 'unknown';
+  }
+};
+
+/**
+ * Metadata for `<store>/run.json`: everything needed to explain a store
+ * directory later (which commit, which runtime, which viewports). Written by
+ * visual/globalTeardown.ts.
+ */
+export const collectRunManifest = (config?: ConfigLike) => {
+  const fallbackViewport = config?.use?.viewport ?? null;
+  const projects = Object.fromEntries(
+    (config?.projects ?? []).map(project => [
+      project.name,
+      project.use?.viewport ?? fallbackViewport,
+    ])
+  );
+
+  return {
+    store: storeKey,
+    gitSha,
+    dirty,
+    node: process.version,
+    playwright: playwrightVersion(),
+    platform: process.platform,
+    arch: process.arch,
+    projects,
+    visualRun: process.env.VISUAL_RUN ?? null,
+  };
+};
