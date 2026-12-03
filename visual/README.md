@@ -8,6 +8,7 @@ standalone "gallery" page that mounts individual React stories. This directory i
 ```
 visual/
 ├── index.html                 # gallery shell (no Google Fonts, no network)
+├── main.ts                    # entry: loads src/config.ts, then the gallery
 ├── gallery.tsx                # window.mount({ story, props }) / window.unmount()
 ├── fixtures/
 │   ├── api.ts                 # stub for terraso-client-shared/terrasoApi/api
@@ -160,6 +161,14 @@ What makes it deterministic:
 
 ## Decisions and deviations from the phase 0 plan
 
+- **Two-stage entry (`visual/main.ts`).** `src/config.ts` calls `setAPIConfig()`
+  for `terraso-client-shared`, and parts of the shared package read that config while
+  modules are being evaluated. Statically importing `./gallery` from the HTML entry
+  lets the repo's import sorter put app modules first (e.g. `terrasoApi/store` ahead of
+  `terraso-web-client/config`), which throws
+  `Client did not configure Terraso API before starting` and never defines
+  `window.mount`. `main.ts` imports `terraso-web-client/config` and then
+  `import('./gallery')`, so the order is guaranteed regardless of import sorting.
 - **`mode: 'visual'`** in `vite.visual.config.ts` (plus `envDir` pointed at the repo root)
   is what makes Vite load `.env.visual`; without it the token would be `undefined`.
 - **`define: { 'import.meta.env.ENV': 'visual' }`** — `src/monitoring/analytics.js`
