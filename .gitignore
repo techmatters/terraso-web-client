@@ -35,3 +35,10 @@ src/terrasoApi/shared/graphqlSchema
 .sentryclirc
 
 .playwright-cli
+
+# visual regression
+/.screenshots
+/build-visual
+/report
+/test-results
+/.playwright
