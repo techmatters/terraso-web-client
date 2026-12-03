@@ -22,6 +22,7 @@
 // See visual/README.md.
 
 import { Component, ComponentType, ReactNode } from 'react';
+import { clearApiFixtures } from './fixtures/api';
 import mapboxgl from 'mapbox-gl';
 import { createRoot, Root } from 'react-dom/client';
 
@@ -29,6 +30,39 @@ import { createRoot, Root } from 'react-dom/client';
 import '@fontsource/lato/400.css';
 import '@fontsource/lato/700.css';
 import 'terraso-web-client/index.css';
+
+// ------------------------------------------------------- determinism
+
+// Animations/transitions/carets/scrollbars are the usual "same commit, one
+// pixel different" suspects. The style is injected at module load, before the
+// first story renders, and uses !important because app styles land later.
+const DETERMINISM_CSS = `
+*, *::before, *::after {
+  animation: none !important;
+  transition: none !important;
+  caret-color: transparent !important;
+}
+html {
+  scrollbar-width: none !important;
+  color-scheme: light !important;
+}
+html ::-webkit-scrollbar,
+body ::-webkit-scrollbar {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+::selection {
+  background: transparent !important;
+  color: inherit !important;
+}
+`;
+
+const determinismStyle = document.createElement('style');
+determinismStyle.dataset.visualDeterminism = '';
+determinismStyle.textContent = DETERMINISM_CSS;
+document.head.appendChild(determinismStyle);
+document.documentElement.style.setProperty('color-scheme', 'light');
 
 // `EVENTS_URL` is an accessor on mapbox's config object, so plain assignment
 // throws in ESM (strict mode). Overriding it disables telemetry *and* the
@@ -115,6 +149,10 @@ const nextFrame = () =>
 let root: Root | null = null;
 
 const mount = async ({ story, props }: MountRequest) => {
+  // No fixture leaks between stories, even when a story sets fixtures at
+  // module scope or a previous mount failed midway.
+  clearApiFixtures();
+
   const Story = registry.get(story);
 
   if (!Story) {

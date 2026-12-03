@@ -16,18 +16,91 @@
  */
 
 // Replaces `terraso-client-shared/terrasoApi/api` in the visual gallery
-// (vite.visual.config.ts aliases it here). Phase 0 stories are backend-free,
-// so any network call is a bug and fails loudly instead of hitting the guard.
+// (vite.visual.config.ts aliases it here), so stories never touch the network.
+//
+// Fixtures are keyed by GraphQL operation name and hold the top-level `data`
+// object the real API would resolve to, e.g. `{ StoryMapForm: { storyMap } }`.
+// Plain REST calls use the optional `rest` map keyed by pathname.
+// See visual/README.md.
 
-const notAvailable = (name: string): never => {
-  throw new Error(
-    `[visual] ${name}() is not available in the visual gallery. ` +
-      'Add the data your story needs to visual/fixtures/api.ts.'
-  );
+export type ApiFixtures = {
+  rest?: Record<string, unknown>;
+  [operation: string]: unknown;
 };
 
-export const requestGraphQL = async (..._args: unknown[]): Promise<never> =>
-  notAvailable('requestGraphQL');
+let fixtures: ApiFixtures = {};
 
-export const request = async (..._args: unknown[]): Promise<never> =>
-  notAvailable('request');
+export const setApiFixtures = (next: ApiFixtures) => {
+  fixtures = next;
+};
+
+export const clearApiFixtures = () => {
+  fixtures = {};
+};
+
+const OPERATION_NAME = /\b(?:query|mutation|subscription)\s+(\w+)/;
+
+export const operationName = (query: unknown) => {
+  if (typeof query !== 'string') {
+    return 'anonymous';
+  }
+  return OPERATION_NAME.exec(query)?.[1] ?? 'anonymous';
+};
+
+// The real requestGraphQL resolves to a fresh JSON object per call; clone so a
+// story mutating a fixture (redux/importer code does) cannot leak into the next
+// mount of the same story.
+const clone = <T>(value: T): T => structuredClone(value);
+
+const pathname = (requestPath: string) => {
+  try {
+    return new URL(requestPath, 'http://visual.local').pathname;
+  } catch {
+    return requestPath.split(/[?#]/)[0];
+  }
+};
+
+const available = () =>
+  Object.keys(fixtures)
+    .filter(key => key !== 'rest')
+    .sort()
+    .join(', ') || '(none)';
+
+export const requestGraphQL = async (
+  query: unknown,
+  _variables?: unknown
+): Promise<Record<string, unknown>> => {
+  const operation = operationName(query);
+
+  if (!Object.hasOwn(fixtures, operation)) {
+    throw new Error(
+      `[visual] No GraphQL fixture for operation "${operation}". ` +
+        `Add it to the story's scenario (visual/fixtures/scenario.ts). ` +
+        `Available fixtures: ${available()}`
+    );
+  }
+
+  return clone(fixtures[operation]) as Record<string, unknown>;
+};
+
+export const request = async ({
+  path,
+}: {
+  path: string;
+  body?: unknown;
+  headers?: Record<string, string>;
+}): Promise<unknown> => {
+  const key = pathname(path);
+  const rest = fixtures.rest ?? {};
+
+  if (!Object.hasOwn(rest, key)) {
+    throw new Error(
+      `[visual] No REST fixture for "${key}". ` +
+        `Available REST fixtures: ${
+          Object.keys(rest).sort().join(', ') || '(none)'
+        }`
+    );
+  }
+
+  return clone(rest[key]);
+};

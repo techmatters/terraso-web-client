@@ -68,6 +68,8 @@ const Layer = props => {
     removeImage,
     onLayerAdded,
   ]);
+
+  return null;
 };
 
 export default Layer;

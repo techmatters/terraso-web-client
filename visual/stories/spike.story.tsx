@@ -18,18 +18,17 @@
 // Phase 0 spike: a map-heavy story with no backend.
 // Story id: `spike/Map`.
 
-import { useEffect } from 'react';
-import { createStore } from 'terraso-web-client/terrasoApi/store';
+import { useCallback, useMemo, useState } from 'react';
+import { MapReady, useVisualReady } from '../fixtures/ready';
+import { useStoryStore } from '../fixtures/scenario';
 
 import AppWrappers from 'terraso-web-client/layout/AppWrappers';
 import rules from 'terraso-web-client/permissions/rules';
 import GeoJsonSource from 'terraso-web-client/gis/components/GeoJsonSource';
 import Layer from 'terraso-web-client/gis/components/Layer';
-import AppMap, { useMap } from 'terraso-web-client/gis/components/Map';
+import AppMap from 'terraso-web-client/gis/components/Map';
 
 import theme from 'terraso-web-client/theme';
-
-const store = createStore();
 
 // ------------------------------------------------------------------ data
 
@@ -111,97 +110,48 @@ const LABELS_LAYER = {
   },
 };
 
-// ---------------------------------------------------------------- ready
+// -------- ------------------------------------------------------ story
 
-const REQUIRED_LAYERS = ['spike-region', 'spike-places', 'spike-labels'];
+const SpikeMap = (props: Record<string, unknown>) => {
+  const store = useStoryStore();
+  const [mapReady, setMapReady] = useState(false);
+  const onMapReady = useCallback(() => setMapReady(true), []);
+  // `Map` recreates the mapbox instance when an array/object prop changes
+  // identity, and `onMapReady` re-renders this story, so `center` must be
+  // stable (see the map-story note in visual/README.md).
+  const center = useMemo<[number, number]>(() => [-100, 40], []);
 
-const MapReady = () => {
-  // Must be rendered as a child of <Map> so the map context is available.
-  const { map } = useMap();
+  useVisualReady(mapReady);
 
-  useEffect(() => {
-    if (!map) {
-      return undefined;
-    }
-
-    let finished = false;
-    let attempts = 0;
-
-    const isReady = () => {
-      try {
-        return (
-          !!map.getStyle() &&
-          map.isStyleLoaded() &&
-          REQUIRED_LAYERS.every(id => !!map.getLayer(id))
-        );
-      } catch {
-        return false;
-      }
-    };
-
-    const onIdle = () => {
-      if (finished) {
-        return;
-      }
-      if (isReady()) {
-        finished = true;
-        document.fonts.ready.then(() => {
-          document.documentElement.dataset.visualReady = 'true';
-        });
-        return;
-      }
-      attempts += 1;
-      if (attempts > 300) {
-        // Surfaces as a test timeout with a readable message.
-        console.error('[visual] map did not become ready', REQUIRED_LAYERS);
-        return;
-      }
-      map.triggerRepaint();
-    };
-
-    map.on('idle', onIdle);
-    // 'idle' may have fired before this effect ran.
-    onIdle();
-
-    return () => {
-      finished = true;
-      map.off('idle', onIdle);
-    };
-  }, [map]);
-
-  return null;
+  return (
+    <AppWrappers store={store} theme={theme} permissionsRules={rules}>
+      <AppMap
+        {...props}
+        mapStyle="/map/style.json"
+        projection="mercator"
+        center={center}
+        zoom={4}
+        interactive={false}
+        disableElevation
+        attributionControl={false}
+        height="100%"
+        width="100%"
+        sx={{
+          position: 'fixed',
+          inset: 0,
+          // No mapbox tiles are used, so drop the logo control.
+          '& .mapboxgl-ctrl-logo': { display: 'none' },
+        }}
+      >
+        <GeoJsonSource id="spike-region-data" geoJson={COUNTRY} />
+        <GeoJsonSource id="spike-places-data" geoJson={PLACES} />
+        <Layer id="spike-region" layer={REGION_LAYER} />
+        <Layer id="spike-places" layer={PLACES_LAYER} />
+        <Layer id="spike-labels" layer={LABELS_LAYER} />
+        <MapReady onReady={onMapReady} />
+      </AppMap>
+    </AppWrappers>
+  );
 };
-
-// ---------------------------------------------------------------- story
-
-const SpikeMap = (props: Record<string, unknown>) => (
-  <AppWrappers store={store} theme={theme} permissionsRules={rules}>
-    <AppMap
-      {...props}
-      mapStyle="/map/style.json"
-      projection="mercator"
-      center={[-100, 40]}
-      zoom={4}
-      interactive={false}
-      disableElevation
-      attributionControl={false}
-      height="100%"
-      width="100%"
-      sx={{
-        position: 'fixed',
-        inset: 0,
-        // No mapbox tiles are used, so drop the logo control.
-        '& .mapboxgl-ctrl-logo': { display: 'none' },
-      }}
-    >
-      <GeoJsonSource id="spike-region-data" geoJson={COUNTRY} />
-      <GeoJsonSource id="spike-places-data" geoJson={PLACES} />
-      <Layer id="spike-region" layer={REGION_LAYER} />
-      <Layer id="spike-places" layer={PLACES_LAYER} />
-      <Layer id="spike-labels" layer={LABELS_LAYER} />
-      <MapReady />
-    </AppMap>
-  </AppWrappers>
-);
 
 export const Map = SpikeMap;
