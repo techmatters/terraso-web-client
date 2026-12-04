@@ -15,6 +15,8 @@ name: visual
 #   never gate the PR.
 # - Deploy and comment only run for same-repository PRs. Fork PRs still run the
 #   suite and upload the artifact.
+# - Closing or merging a PR deletes every Pages deployment for its
+#   `pr-<number>` branch, so per-commit preview URLs do not accumulate.
 #
 # Required repository secrets (for deployment):
 #   CLOUDFLARE_API_TOKEN   - Cloudflare API token with "Cloudflare Pages: Edit"
@@ -29,6 +31,8 @@ on:
   pull_request:
     branches:
       - main
+    # `closed` is not in the default set; the cleanup job needs it.
+    types: [opened, synchronize, reopened, closed]
   push:
     branches:
       - main
@@ -48,6 +52,7 @@ concurrency:
 jobs:
   visual:
     name: Visual regression
+    if: github.event_name != 'pull_request' || github.event.action != 'closed'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     env:
@@ -340,3 +345,78 @@ jobs:
                 body,
               });
             }
+
+  # Every push deploys a new Pages deployment for the `pr-<number>` branch.
+  # Closing or merging the PR removes all of them, including the alias target.
+  # Best-effort: a missing project (never deployed) or a transient API error is
+  # a warning, not a failed job.
+  cleanup:
+    name: Clean up visual previews
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HAS_CLOUDFLARE_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+      PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'terraso-visual-report' }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+
+    steps:
+      - name: Delete Cloudflare Pages deployments for this PR
+        if: env.HAS_CLOUDFLARE_TOKEN == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects/${PAGES_PROJECT}/deployments"
+          branch="pr-${PR_NUMBER}"
+          ids_file="$RUNNER_TEMP/visual-preview-deployments.txt"
+          : > "$ids_file"
+
+          # Collect first, delete second: deleting while paginating shifts the
+          # page offsets and would skip deployments.
+          page=1
+          per_page=25
+          while :; do
+            if ! response="$(curl --silent --show-error --fail-with-body \
+              --header "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              "${api}?page=${page}&per_page=${per_page}")"; then
+              echo "::warning title=Visual preview cleanup::Could not list deployments (page ${page}); stopping."
+              break
+            fi
+
+            jq -r --arg branch "$branch" '
+              .result[]?
+              | select(
+                  ((.trigger.metadata.branch // "") == $branch) or
+                  ((.trigger.metadata.branch // "") | startswith($branch + "-"))
+                )
+              | .id' <<<"$response" >> "$ids_file"
+
+            count="$(jq -r '.result | length' <<<"$response")"
+            if [ "$count" -lt "$per_page" ]; then
+              break
+            fi
+            page=$((page + 1))
+          done
+
+          deleted=0
+          failed=0
+          while read -r id; do
+            [ -n "$id" ] || continue
+            if curl --silent --show-error --fail-with-body -o /dev/null \
+              -X DELETE \
+              --header "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
+              "${api}/${id}"; then
+              deleted=$((deleted + 1))
+            else
+              failed=$((failed + 1))
+              echo "::warning title=Visual preview cleanup::Failed to delete deployment ${id}."
+            fi
+          done < "$ids_file"
+
+          total="$(grep -c . "$ids_file" || true)"
+          echo "Visual previews for ${branch}: ${total} found, ${deleted} deleted, ${failed} failed." | tee -a "$GITHUB_STEP_SUMMARY"

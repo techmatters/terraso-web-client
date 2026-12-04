@@ -365,6 +365,21 @@ PR code) never sees them. Fork PRs have no secrets: they run the suite and uploa
 artifact, but skip deploy **and** comment. Deploy and comment steps are `continue-on-error`,
 so a Cloudflare outage cannot turn a visual report into a failing PR check.
 
+### Preview cleanup
+
+`pull_request: closed` (merge or abandon) runs a `cleanup` job that deletes every Pages
+deployment whose branch is `pr-<number>` (or starts with `pr-<number>-`, so a per-commit
+alias scheme would also be covered). It pages through
+`GET /accounts/{account}/pages/projects/{project}/deployments` collecting ids first, then
+issues `DELETE .../deployments/{id}` for each — deleting while paginating would shift the
+offsets and skip entries. It is best-effort: a missing project (the PR never deployed), a
+read-only token, or a transient API error logs a warning and leaves the job green. The
+deleted/found counts go to the job summary.
+
+Because the workflow uses `on.pull_request.types`, `closed` had to be added explicitly
+(the default types are `opened`, `synchronize`, `reopened`); the main `visual` job is gated
+on `action != 'closed'` so a close does not run the suite again.
+
 ### PR comment
 
 `scripts/visual/ci-summary.mjs` turns `report/summary.json` into the comment body. The first
