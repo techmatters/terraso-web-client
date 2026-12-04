@@ -59,6 +59,8 @@ export default defineConfig({
       name: 'mobile',
       use: {
         ...devices['Pixel 7'],
+        // Deterministic screenshots: the device descriptor sets 2.625.
+        deviceScaleFactor: 1,
         launchOptions: {
           args: [
             '--enable-unsafe-swiftshader',
