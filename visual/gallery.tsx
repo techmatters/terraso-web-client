@@ -18,7 +18,7 @@
 // Gallery entry point for the visual regression suite.
 //
 // Exposes `window.mount({ story, props })` / `window.unmount()`, resolving
-// stories by id (`<file-base>/<ExportName>`, e.g. `spike/Map`).
+// stories by id (`<file-base>/<ExportName>`, e.g. `landscape-view/View`).
 // See visual/README.md.
 
 import { Component, ComponentType, ReactNode } from 'react';

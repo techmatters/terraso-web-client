@@ -11,11 +11,13 @@ render `<Map>` internally. Phase 3 replaces the crude compare output with a stan
 iframe-friendly viewer and makes the compare command report-only by default. Phase 4 adds
 the pull request workflow: a cached merge-base baseline, a Cloudflare Pages preview of the
 report, and an upserted summary comment. Phase 5 rebuilds the viewer around a responsive
-light/dark layout, a hierarchical screenshot tree, per-card modes, collapsible status
-sections and an on-image slider, and moves the story maps to a low-zoom globe so the visual
-samples show the curvature of the earth and broad land boundaries.
+light/dark layout, a hierarchical screenshot tree, per-card modes and an on-image slider;
+phase 6 flattens the list into project groups with per-card collapse, restores the Fade
+opacity range and drives both the cards and the tree from one ordered model. The story maps
+use a low-zoom globe so the visual samples show the curvature of the earth and broad land
+boundaries.
 
-Current catalogue: **21 screenshots** for 7 stories (desktop 14, mobile 7).
+Current catalogue: **20 screenshots** for 6 stories (desktop 13, mobile 7).
 
 ```
 visual/
@@ -46,8 +48,7 @@ visual/
 │   ├── landscape-view.story.tsx     # `landscape-view/View`
 │   ├── landscape-list.story.tsx     # `landscape-list/List`
 │   ├── visualization.story.tsx      # `visualization/Visualization`
-│   ├── landscape-form.story.tsx     # `landscape-form/Form`
-│   └── spike.story.tsx              # `spike/Map` (desktop only)
+│   └── landscape-form.story.tsx     # `landscape-form/Form`
 ├── types/xlsx.d.ts            # local `xlsx` module shim (exports resolution)
 ├── store.ts                   # store key, directory layout, run manifest
 ├── shot.ts                    # shot(page, id) -> PNG + index entry
@@ -62,7 +63,6 @@ Supporting files outside this directory:
 | `vite.visual.config.ts`                 | Vite build for the gallery (`root: visual`, outDir `build-visual`) |
 | `.env.visual`                           | `REACT_APP_MAPBOX_ACCESS_TOKEN=pk.visual-test-dummy`               |
 | `playwright.visual.config.ts`           | Desktop + mobile projects, viewport, swiftshader args, web server  |
-| `tests/visual/spike.spec.ts`            | Phase 0 map spike screenshot                                       |
 | `tests/visual/stories.spec.ts`          | Mounts every registered story, writes `stories.json`               |
 | `tests/visual/story-map-viewer.spec.ts` | Story map viewer screenshot (desktop + mobile)                     |
 | `tests/visual/story-map-editor.spec.ts` | Editor scenarios + interaction states (desktop only)               |
@@ -112,7 +112,6 @@ overwrite each other, which is fine for iteration but useless for comparison.
 | `landscape-list/List`         | `landscape-list.spec.ts`   | `landscape-list/list`, `landscape-list/directory`                                                     | `LandscapeList` page: dashboard hero, clustered directory map, My Landscapes, then the directory table/cards.                                            |
 | `visualization/Visualization` | `visualization.spec.ts`    | `visualization/visualization`                                                                         | `Visualization` map with the marker layer built from a spreadsheet fixture.                                                                              |
 | `landscape-form/Form`         | `landscape-form.spec.ts`   | `landscape-form/form`                                                                                 | The wide landscape profile form (area types, taxonomies, population, actions).                                                                           |
-| `spike/Map`                   | `spike.spec.ts`            | `spike/Map`                                                                                           | Phase 0 map spike (kept as the `<MapReady>` proof).                                                                                                      |
 
 Mobile runs the same five area specs (except the editor) with the same ids under
 `.screenshots/<key>/mobile/`; `story-map-editor.spec.ts` is excluded by the mobile project's
@@ -120,8 +119,7 @@ Mobile runs the same five area specs (except the editor) with the same ids under
 directory below the fold at 1440×900 (and much further down on mobile).
 
 The viewer and editor stories opt into `projection: 'globe'` with the shared low-zoom
-positions in `visual/stories/story-map-globe.ts`; `spike/Map` stays mercator because its
-purpose is the regional glyph/layer proof, and the landscape view/list maps stay local to
+positions in `visual/stories/story-map-globe.ts`; the landscape view/list maps stay local to
 the landscape boundary.
 
 `stories.spec.ts` mounts every story once with no props. Every story therefore defaults to a
@@ -180,15 +178,15 @@ indexed is still reported as **New**.
 | `skipped`   | A story in `stories.json` with no screenshot in that project           |
 
 `missing` remains the JSON key in `summary.json` and `index.json`/`manifest` entries for
-machine stability; every human-facing surface (report chip, badge, section heading,
+machine stability; every human-facing surface (report chip, badge, tree dot,
 `summary.md`, `ci-summary.mjs` and the CLI log) calls it **Removed**.
 
 `skipped` is derived at **file-base level**: a story is covered if any screenshot id in
 the project shares its first path segment (`story-map-editor/Editor` is covered by
 `story-map-editor/default`). This intentionally has no false positives at the story-file
 level, but it cannot detect a single uncaptured export in a file that captured others.
-Mobile therefore lists `spike/Map` and `story-map-editor/Editor` as skipped, which matches
-the project `testIgnore` configuration. Skipped stories are shown as a quiet note and are
+Mobile therefore lists `story-map-editor/Editor` as skipped, which matches the project
+`testIgnore` configuration. Skipped stories are shown as a quiet note and are
 not counted as identical/changed/new/removed.
 
 Byte hashes are compared first. Only on a hash mismatch does the command decode both PNGs
@@ -227,50 +225,61 @@ network access: CSS, JS, the manifest and every image are inlined or copied loca
 
 - **Light/dark.** `color-scheme: light dark` plus CSS custom properties. A
   `prefers-color-scheme: light` block overrides the palette; there is no manual toggle.
-  Card borders, section headers, badges, the tree, checkerboards and focus rings all use
-  the same variables, so both themes stay readable.
+  Card borders, badges, status dots, the tree, checkerboards and focus rings all use the
+  same variables, so both themes stay readable.
 - **Header.** Before/after labels (short sha, `-dirty`/`-runN` preserved), totals as
   badges, and the fingerprint warning when present.
 - **Filters.** All / Changed / New / Removed / Identical chips plus an id text filter. The
-  chips keep global counts; sections and the tree hide when nothing matches.
-- **Status sections.** Changed, Identical, New and Removed are separate collapsible
-  sections. Changed and Removed start expanded; Identical and New start collapsed. Each
-  heading is a real button with a chevron, `aria-expanded`, `aria-controls` and the section
-  count, and works with click, Enter and Space. Collapse state survives filtering.
-- **Cards.** One card per screenshot, sorted by project then id inside its status section.
-  Clicking a card header or body selects it (visible outline). `j`/`k` and the arrow keys
-  move selection between visible cards and scroll the selected card into view. `1`-`4`
-  change the mode of the selected card only.
+  chips keep global counts; cards, project groups and the tree hide when nothing matches.
+- **One flat list.** There are no Changed/Identical/New/Removed sections. Cards render in a
+  single sequence grouped only by project (`desktop`, then `mobile`) under a plain project
+  heading with a count. Inside a project the order is the `summary.json` entry order, and
+  the tree is generated from that same ordered model, so the two cannot diverge.
+- **Card collapse.** Every card has its own chevron toggle in the header (a real button with
+  `aria-expanded`/`aria-controls`). Click it, or press `Enter` on the selected card, to
+  collapse or expand that card only. Changed, New and Removed start expanded; Identical
+  starts collapsed. Collapse state is DOM-only, so it survives filtering and search.
+  Clicking elsewhere in the header or the body selects the card without toggling it.
+- **Cards.** Clicking a card header or body selects it (visible outline). `j`/`k` and the
+  arrow keys move selection between visible cards and scroll the selected card into view.
+  `1`-`4` change the mode of the selected card only.
 - **Per-card modes.** `Side-by-side` (default), `Slider`, `Pixel Diff` and `Fade`. The mode
   buttons live in each card header; the active button is `aria-pressed`.
 - **Slider.** A vertical divider and circular drag handle sit on top of the image. Pointer
   capture (`pointerdown`/`pointermove`/`pointerup`, including touch) moves the split
   between 0% and 100%; the before image is clipped on the left and the after image on the
   right. The handle is a focusable `role="slider"` (arrow keys, Home/End) and only accepts
-  drags while the card is in Slider mode. There is no `<input type="range">`.
-- **Fade.** The after image is an opacity overlay on the before image; a small pill shows
-  the current percentage.
+  drags while the card is in Slider mode. Slider mode has no range input.
+- **Fade.** The after image is an opacity overlay on the before image. A labelled
+  `After opacity` range (`<input type="range" min="0" max="100">`) sits in the card
+  controls above the image and is created only while the card is in Fade mode, so other
+  modes have no range input in the DOM. It is wired to the same per-card `data-fade` state
+  as `h`/`l`; dragging it, using its arrow keys or pressing `h`/`l` updates the range, the
+  readout and the after-image opacity together.
 - **`h`/`l`.** When the selected card is in Slider or Fade mode, `h` decreases and `l`
   increases the split/opacity by 5 percentage points (clamped 0-100). The clip-path,
-  opacity and handle position update immediately. Keys are ignored while the search input
-  has focus.
+  opacity, range value and handle position update immediately. Keys are ignored while the
+  search input has focus; the Fade range keeps `h`/`l` working but handles its own arrow
+  keys.
 - **Tree sidebar.** Projects (`desktop`, `mobile`) contain story-file groups, which contain
   state links (`landscape-list/directory`). It is text-only (no thumbnails); project and
   group levels are `<details>` elements. Links jump to `#<project>/<id>` and the active
-  state is highlighted. The tree follows the active filter and search: empty states,
-  groups and projects are hidden.
+  state is highlighted. Each state row carries a small dot in the status colour, and the
+  project/group counts are the number of currently visible cards, not totals; groups and
+  projects with no visible cards are hidden, so the tree follows the status filter and the
+  search.
 - **Responsive layout.** At 1000px and wider the tree is a sticky left column. Below 1000px
   it collapses behind a **Contents** button (still present with `?embed=1`) and opens above
-  the sections; the page has no horizontal scroll at 720px.
-- **Deep links.** `#<project>/<id>` expands the status section and the card's scope,
+  the cards; the page has no horizontal scroll at 720px.
+- **Deep links.** `#<project>/<id>` expands the card (and clears the filter if needed),
   scrolls to it and pulses the outline. Selecting a card updates the hash with
   `history.replaceState`.
 - **Embed.** `?embed=1` hides the title/run labels, keeps the summary badges and the
   Contents button, and reduces padding for the standalone `embed.html` wrapper. GitHub
   comments cannot inline iframes, so the PR comment links to `embed.html` instead.
-- **Accessibility.** Real buttons and section toggles, `aria-pressed` mode buttons, a
-  labelled slider role, alt text on every image, visible focus rings, and reduced-motion
-  handling.
+- **Accessibility.** Real buttons, per-card `aria-expanded` toggles, `aria-pressed` mode
+  buttons, a labelled Fade range, a labelled slider role, status text for the tree dots,
+  alt text on every image, visible focus rings, and reduced-motion handling.
 
 ## CI workflow (phase 4)
 
@@ -415,7 +424,8 @@ PRs are skipped entirely because their `GITHUB_TOKEN` is read-only.
 ## Adding a story
 
 A story is any named export in `visual/stories/*.story.tsx`; its id is
-`<file-base>/<ExportName>` (`visual/stories/spike.story.tsx` → `spike/Map`).
+`<file-base>/<ExportName>` (`visual/stories/landscape-view.story.tsx` →
+`landscape-view/View`).
 
 ```tsx
 // visual/stories/example.story.tsx
@@ -574,8 +584,8 @@ mapbox internals, statics and `instanceof` are untouched.
 | `settle(page)`              | `waitForLayoutStable` then `waitForMapsIdle`. `shot()` calls it before every capture.                                                                                                                                                                          |
 
 The 20s timeout error prints each map's style/loaded/tiles/moving flags and per-source
-loaded state. `<MapReady>` stays for stories that can mount it (the spike), so both paths
-are exercised.
+loaded state. `<MapReady>` remains exported for stories that render `<Map>` directly (no
+catalogue story does today; they all use the map registry).
 
 ### Story map interactions
 
@@ -621,8 +631,8 @@ contains only app stories.
 
 | Project   | Browser/config            | Tests                                                                                           |
 | --------- | ------------------------- | ----------------------------------------------------------------------------------------------- |
-| `desktop` | Chromium, 1440×900, DPR 1 | everything (`spike`, all five areas, the editor, enumeration)                                     |
-| `mobile`  | `devices['Pixel 7']`      | all five areas; `spike.spec.ts`/`editor.spec.ts`/`story-map-editor.spec.ts` ignored               |
+| `desktop` | Chromium, 1440×900, DPR 1 | every area spec, the editor and the enumeration test                                              |
+| `mobile`  | `devices['Pixel 7']`      | every area spec; `editor.spec.ts`/`story-map-editor.spec.ts` ignored                              |
 
 Mobile uses Chromium because Playwright ignores `isMobile` for Firefox. Both projects use
 the same swiftshader launch args. The enumeration test skips non-desktop projects
@@ -654,10 +664,13 @@ request fails the test _and_ prints the URL.
 
 ## Determinism
 
-Verified: two phase 5 runs of the same tree produce byte-identical PNGs
-(`visual:compare` → `0 changed`) across all 21 screenshots (14 desktop + 7 mobile),
+Verified: two phase 5 runs of the same tree produced byte-identical PNGs
+(`visual:compare` → `0 changed`) across the then 21 screenshots (14 desktop + 7 mobile),
 including maps, clusters, glyph labels, the low-zoom globe and the editor interaction
-states.
+states. Two phase 6 runs of the 20-screenshot catalogue (13 desktop + 7 mobile) matched
+19/20; the only difference was `mobile/story-map-viewer/viewer`, where 2 of 2,382,564
+pixels differed (map rasterization noise). The compare report correctly classifies that
+as `changed`; treat map captures as deterministic in layout, not necessarily bit-exact.
 
 What makes it deterministic:
 
@@ -682,7 +695,7 @@ light`
   relative-label boundary between runs
 
 **`page.clock` is deliberately not installed.** It mocks `requestAnimationFrame`, which
-stalls mapbox's render loop; the spike never becomes ready and the test times out.
+stalls mapbox's render loop; map stories never become ready and the test times out.
 
 ## Assets
 
@@ -708,8 +721,8 @@ fontstack names contain spaces and commas, which makes a static path fragile.
   same shape as the phase 0 story-local check, moved into a helper.
 - **Map props must be stable.** `Map.jsx`'s creation effect depends on `center` (and
   `initialLocation`) by identity. The readiness state update re-renders the story; with an
-  inline `center` array the map is torn down and recreated just before capture. The spike
-  memoizes `center`; this is documented above as a rule for phase 2 map stories. (The
+  inline `center` array the map is torn down and recreated just before capture. Map stories
+  memoize `center`; this is documented above as a rule for phase 2 map stories. (The
   alternative — changing `Map.jsx`'s effect dependencies — was left out of phase 1 to keep
   app changes minimal.)
 - **`Layer` now returns `null`.** The component implicitly returned `undefined`, which is
@@ -795,10 +808,9 @@ fontstack names contain spaces and commas, which makes a static path fragile.
 - **The slider keeps before on the left and after on the right.** Both images get a
   `clip-path` at the divider: before is clipped on its right edge and after on its left.
   This preserves the original reading direction while the handle moves from 0% to 100%.
-- **Status sections collapse instead of collapsing individual identical cards.** Identical
-  cards are ordinary cards now; the Identical section starts collapsed, so a clean run is
-  still quiet but the card remains fully addressable when the section is opened. Changed
-  and Removed start expanded because they are the review targets.
+- **Phase 3 kept collapse at the status-section level.** Phase 6 moved it onto the
+  individual card (see below): every card has its own chevron, Identical cards start
+  collapsed, and Changed/New/Removed start expanded because they are the review targets.
 - **Skipped detection is file-level.** It is deliberately conservative (see above); a
   screenshot missing from a file that captured at least one other state is reported by the
   normal per-id statuses, not as `skipped`.
@@ -845,23 +857,22 @@ fontstack names contain spaces and commas, which makes a static path fragile.
   `prefers-color-scheme: light` variable block keeps the report self-contained and avoids
   persisting a theme choice. Every component uses the variables rather than hard-coded
   dark colors.
-- **The viewer is organised by status, not by project.** Status sections are the review
-  unit (Changed/Removed expanded, Identical/New collapsed). Each card carries a project
-  badge, and the tree supplies the project → story-file → state hierarchy, so the old
-  per-project "showing X of Y" headers were removed.
+- **The viewer was organised by status in phase 5.** Changed/Identical/New/Removed were
+  separate collapsible sections. Phase 6 removed them in favour of a flat project-ordered
+  list with per-card collapse; the status filters, badges and tree dots remain.
 - **`missing` stays the JSON key.** The user-facing label is **Removed** in the report,
   `summary.md`, `ci-summary.mjs`, the CLI and this README. Renaming the JSON key would
   break caches and downstream consumers for a cosmetic change.
-- **Section collapse state is DOM-only.** Filtering only toggles `hidden` on cards and
-  sections; it never re-renders the section HTML, so a collapsed section stays collapsed
-  while the filter changes. Deep links and tree links explicitly expand the target section.
+- **Card collapse state is DOM-only.** Filtering only toggles `hidden` on cards; it never
+  re-renders the card HTML, so a collapsed card stays collapsed while the filter changes.
+  Deep links and tree links explicitly expand the target card.
 - **The tree is text-only and `<details>`-based.** Projects and groups collapse natively;
-  state links are anchors with `data-tree-key`. The tree is filtered from the same
-  `filterVisible` flag the cards use, so it cannot drift from the content.
+  state links are anchors with `data-tree-key`. Phase 6 renders the tree from the same
+  ordered model as the cards, so it cannot drift from the content.
 - **The slider is a real `role="slider"` on the handle, not a range input.** Pointer
   capture on the frame makes touch and mouse behave the same; keyboard focus lives on the
   circular handle. The handle only reacts in Slider mode, and the stage is `display: none`
-  in the other modes.
+  in the other modes. Fade uses a labelled range instead (phase 6).
 - **`h`/`l` are relative adjustments, not absolute values.** They move the selected card's
   split/opacity by 5 percentage points and clamp; the handle's arrow keys/Home/End provide
   the accessible alternative. Both update the same per-card `data-split`/`data-fade`
@@ -873,9 +884,56 @@ fontstack names contain spaces and commas, which makes a static path fragile.
   three shared positions (title, Americas, Africa/Europe) with broad bounds; the viewer and
   editor override `createTestStoryMapConfig()` with `projection: 'globe'` instead of
   touching `src/tests/data/storyMap.ts`. The wide bounds stop `fitBounds` from cropping the
-  curvature back to a continental view. `spike/Map` stays mercator because its purpose is
-  the regional glyph/layer proof; the landscape view/list maps also stay local because they
-  show a specific landscape boundary.
+  curvature back to a continental view. The landscape view/list maps stay local because
+  they show a specific landscape boundary.
+
+### Phase 6 decisions
+
+- **Status buckets are gone; the card is the collapse unit.** The main list is a flat
+  sequence grouped only by project (`desktop`, then `mobile`) with a plain heading and a
+  count. Status is still expressed by the badge, the header dot, the tree dot and the
+  filters, so nothing is lost; the list now follows the review order of `summary.json`
+  instead of re-sorting cards into four sections. Collapsed cards shrink to a single header
+  row, so a clean all-identical run stays as quiet as the old collapsed Identical section.
+- **Collapse defaults are per card, not per section.** Changed, New and Removed cards start
+  expanded and Identical cards start collapsed. Because the state lives on the card, a
+  reviewer can tuck away one reviewed identical card while leaving other identical cards
+  open, which the section model could not express.
+- **The header button is the collapse control, not the whole header.** Clicking the
+  chevron + id toggles that card and selects it (selection is additive, so it never
+  deselects). Clicking blank header space or the image body only selects, so the card head
+  remains the selection target and a click near the chevron cannot silently hide the card.
+  `Enter` toggles the selected card only, and is ignored when focus is on a button, link,
+  input or the slider handle to avoid a double toggle from the native button click.
+- **Cards and the tree share one ordered model.** `manifest.projects` order is ranked
+  desktop → mobile (manifest order within each project), entries keep the `summary.json`
+  order, and groups/states are first-seen, never alphabetical. The tree is emitted from the
+  same model, so "tree order equals card order" is structural rather than a second sort.
+- **Tree counts are visible counts.** Project and group counts are recomputed on every
+  filter/search from the cards that are actually shown; groups and projects with zero
+  visible cards are hidden. The header totals and filter chips stay global totals because
+  they describe the run, not the current view. Project headings use the visible count too,
+  so the heading and its tree counterpart always agree.
+- **Tree dots reuse the status variables.** Each state row gets a 7px dot coloured with the
+  same `--changed`/`--new`/`--missing`/`--identical` variables as the card header dots and
+  the badge accents (red/blue/amber/green) in both themes. The status name is also present
+  as visually hidden text so the dot is not the only signal.
+- **Fade gets a real range again, and only in Fade mode.** The `After opacity` input is
+  created when a card enters Fade mode and removed when it leaves, which keeps the card in
+  Slider mode completely free of range inputs (the handle remains the only control). The
+  input, the readout, `h`/`l` and the after image all read/write the same `data-fade` state;
+  the input's native arrow keys work while it is focused, and `h`/`l` still work there.
+  The old on-image percentage pill was dropped because the range now shows the value; the
+  before/after corner tags stay.
+- **`spike/Map` was retired.** It was the phase 0 `<MapReady>` proof, superseded by the
+  viewer/editor/landscape stories and the map registry. Removing it leaves 6 stories and
+  **20 screenshots (13 desktop + 7 mobile)**, drops `spike.spec.ts` from the mobile
+  `testIgnore` list, and removes it from the catalogue/docs. `MapReady` stays exported for
+  future stories that render `<Map>` directly, but no catalogue story needs it.
+- **`npx tsc --noEmit` and `npm run lint-js` stay green.** The deletion and report rewrite
+  are covered by the typechecked `visual/`/`tests/visual/` trees; the inline viewer JS
+  remains plain ES5 in a `String.raw` template and is checked with `node --check` during
+  development.
 
 ## Known gaps
 
@@ -884,7 +942,7 @@ fontstack names contain spaces and commas, which makes a static path fragile.
 2. **Enumeration mounts each story with no props**, so a story that requires a prop or
    scenario to render must default safely.
 3. **The compare report eagerly copies every before/after PNG.** That is fine for the
-   current 21-screen catalogue (a few MB), but a much larger suite may want deduplication
+   current 20-screen catalogue (a few MB), but a much larger suite may want deduplication
    or on-demand image loading.
 4. **Skipped detection is file-level**, so a story export added to an already-captured file
    is not flagged until it gets a screenshot id.

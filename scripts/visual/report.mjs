@@ -521,7 +521,9 @@ details[open] > summary > .twist {
   border-left: 1px solid var(--line);
 }
 .tree-state {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   padding: 3px 6px;
   border-radius: 5px;
   color: var(--muted);
@@ -529,6 +531,28 @@ details[open] > summary > .twist {
   font-size: 10.5px;
   line-height: 1.4;
   text-decoration: none;
+}
+.tree-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--faint);
+}
+.tree-dot.changed {
+  background: var(--changed);
+}
+.tree-dot.new {
+  background: var(--new);
+}
+.tree-dot.missing {
+  background: var(--missing);
+}
+.tree-dot.identical {
+  background: var(--identical);
+}
+.tree-state-name {
+  min-width: 0;
   overflow-wrap: anywhere;
 }
 .tree-state:hover {
@@ -546,77 +570,40 @@ details[open] > summary > .twist {
   font-size: 11.5px;
 }
 
-/* --------------------------------------------------------------- sections */
-.status-section {
-  margin: 0 0 18px;
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  background: var(--panel);
-  overflow: hidden;
+/* -------------------------------------------------------------- projects */
+.project-section {
+  margin: 0 0 22px;
 }
-.section-heading {
-  margin: 0;
-}
-.section-toggle {
+.project-heading {
   display: flex;
   align-items: center;
-  gap: 10px;
-  width: 100%;
-  padding: 11px 14px;
-  border: 0;
-  border-bottom: 1px solid transparent;
-  background: var(--panel-deep);
-  color: var(--ink);
-  text-align: left;
-}
-.section-toggle:hover {
-  background: var(--panel-hover);
-}
-.section-toggle[aria-expanded="true"] {
-  border-bottom-color: var(--line);
-}
-.status-section[data-status="changed"] .section-toggle {
-  box-shadow: inset 3px 0 0 var(--changed);
-}
-.status-section[data-status="identical"] .section-toggle {
-  box-shadow: inset 3px 0 0 var(--identical);
-}
-.status-section[data-status="new"] .section-toggle {
-  box-shadow: inset 3px 0 0 var(--new);
-}
-.status-section[data-status="missing"] .section-toggle {
-  box-shadow: inset 3px 0 0 var(--missing);
-}
-.chevron {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  border-right: 2px solid var(--faint);
-  border-bottom: 2px solid var(--faint);
-  transform: rotate(-45deg);
-  transition: transform 0.14s ease;
-}
-.section-toggle[aria-expanded="true"] .chevron {
-  transform: rotate(45deg);
-}
-.section-label {
-  font-size: 14px;
+  gap: 8px;
+  margin: 0 0 10px;
+  padding: 0 2px;
+  color: var(--muted);
+  font-size: 11px;
   font-weight: 650;
-  letter-spacing: 0.01em;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
 }
-.section-count {
+.project-name {
+  flex: none;
+}
+.project-count {
+  flex: none;
   padding: 0 7px;
   border: 1px solid var(--line);
   border-radius: 999px;
   color: var(--faint);
-  font-size: 11px;
+  font-size: 10.5px;
+  letter-spacing: 0;
   font-variant-numeric: tabular-nums;
 }
-.section-body {
-  padding: 12px;
-}
-.section-body .card:last-child {
-  margin-bottom: 0;
+.project-heading::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 1px;
+  background: var(--line);
 }
 
 /* ----------------------------------------------------------------- cards */
@@ -658,16 +645,44 @@ details[open] > summary > .twist {
 .card-title {
   display: flex;
   align-items: center;
-  gap: 8px;
   flex: 1 1 340px;
   min-width: 0;
-}
-.card-title h3 {
   margin: 0;
+  font: inherit;
+}
+.card-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   min-width: 0;
-  overflow-wrap: anywhere;
+  max-width: 100%;
+  padding: 2px 6px 2px 2px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
   color: var(--card-title);
   font: 600 12.5px/1.45 var(--mono);
+  text-align: left;
+}
+.card-toggle:hover {
+  background: var(--mode-hover);
+  color: var(--ink);
+}
+.card-id {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.chevron {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid var(--faint);
+  border-bottom: 2px solid var(--faint);
+  transform: rotate(-45deg);
+  transition: transform 0.14s ease;
+}
+.card-toggle[aria-expanded="true"] .chevron {
+  transform: rotate(45deg);
 }
 .status-dot {
   flex: none;
@@ -909,20 +924,34 @@ details[open] > summary > .twist {
 .slider-frame.dragging {
   cursor: ew-resize;
 }
-.fade-value {
-  position: absolute;
-  top: 8px;
-  left: 50%;
-  z-index: 2;
-  padding: 2px 8px;
-  transform: translateX(-50%);
-  border: 1px solid var(--tag-line);
-  border-radius: 999px;
-  background: var(--tag-bg);
-  color: var(--tag-ink);
-  font-size: 10px;
-  letter-spacing: 0.06em;
-  pointer-events: none;
+.fade-controls {
+  display: none;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px 0;
+}
+.card.mode-fade .fade-controls {
+  display: flex;
+}
+.fade-label {
+  flex: none;
+  color: var(--muted);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.fade-range {
+  flex: 0 1 240px;
+  min-width: 110px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.fade-readout {
+  flex: none;
+  min-width: 4ch;
+  color: var(--muted);
+  font: 11.5px/1.4 var(--mono);
+  font-variant-numeric: tabular-nums;
 }
 .overlay-tag {
   position: absolute;
@@ -1024,6 +1053,9 @@ footer {
 }
 .embed .stage {
   padding: 8px;
+}
+.embed .fade-controls {
+  padding: 8px 8px 0;
 }
 .embed .shot img,
 .embed .slider-after,
@@ -1137,20 +1169,25 @@ const clientJs = String.raw`
     new: 'New',
     missing: 'Removed'
   };
-  var STATUS_ORDER = ['changed', 'identical', 'new', 'missing'];
-  var DEFAULT_EXPANDED = { changed: true, missing: true };
-  var PROJECT_ORDER = manifest.projects.map(function (project) {
-    return project.name;
-  });
+  // Changed, New and Removed start expanded because they are the review
+  // targets; Identical is the quiet majority and starts collapsed.
+  var DEFAULT_COLLAPSED = {
+    changed: false,
+    new: false,
+    missing: false,
+    identical: true
+  };
+  var PROJECT_ORDER = ['desktop', 'mobile'];
 
   var state = { status: 'all', query: '', selected: null };
+  var model = [];
   var cards = [];
   var cardByKey = new Map();
   var treeLinkByKey = new Map();
   var activeDrag = null;
   var uid = 0;
 
-  var sectionsEl = document.getElementById('sections');
+  var listEl = document.getElementById('card-list');
   var treeEl = document.getElementById('tree');
   var treeEmptyEl = document.getElementById('tree-empty');
   var treeToggle = document.getElementById('tree-toggle');
@@ -1202,6 +1239,87 @@ const clientJs = String.raw`
     var index = PROJECT_ORDER.indexOf(name);
     return index === -1 ? PROJECT_ORDER.length : index;
   }
+
+  function hashForKey(key) {
+    return (
+      '#' +
+      key
+        .split('/')
+        .map(function (part) {
+          return encodeURIComponent(part);
+        })
+        .join('/')
+    );
+  }
+
+  function keyFromHash() {
+    var raw = window.location.hash.replace(/^#/, '');
+    if (!raw) {
+      return null;
+    }
+    return raw
+      .split('/')
+      .map(function (part) {
+        try {
+          return decodeURIComponent(part);
+        } catch (error) {
+          return part;
+        }
+      })
+      .join('/');
+  }
+
+  // --------------------------------------------------------------- model
+  // Cards and tree are rendered from this one ordered model, so their order
+  // cannot diverge: manifest project order (desktop, then mobile), the
+  // summary.json entry order inside each project, and first-seen order for
+  // story-file groups and states.
+
+  function buildModel() {
+    var projects = manifest.projects.map(function (project, index) {
+      return { project: project, index: index };
+    });
+    projects.sort(function (first, second) {
+      var difference =
+        projectRank(first.project.name) - projectRank(second.project.name);
+      return difference !== 0 ? difference : first.index - second.index;
+    });
+
+    return projects.map(function (item) {
+      var project = item.project;
+      var groups = [];
+      var groupIndex = new Map();
+      var projectCards = [];
+      project.entries.forEach(function (entry) {
+        var slash = entry.id.indexOf('/');
+        var groupName = slash === -1 ? entry.id : entry.id.slice(0, slash);
+        var card = {
+          key: project.name + '/' + entry.id,
+          project: project.name,
+          id: entry.id,
+          status: entry.status,
+          entry: entry,
+          group: groupName,
+          collapsed: DEFAULT_COLLAPSED[entry.status] === true,
+          visible: true,
+          el: null,
+          treeLink: null,
+          uid: null
+        };
+        var group = groupIndex.get(groupName);
+        if (!group) {
+          group = { name: groupName, cards: [] };
+          groupIndex.set(groupName, group);
+          groups.push(group);
+        }
+        group.cards.push(card);
+        projectCards.push(card);
+      });
+      return { name: project.name, cards: projectCards, groups: groups };
+    });
+  }
+
+  // -------------------------------------------------------------- render
 
   function modeButtonHtml(mode, index, active) {
     return (
@@ -1341,14 +1459,55 @@ const clientJs = String.raw`
       '" style="opacity: 0.5">' +
       '<span class="overlay-tag before">before</span>' +
       '<span class="overlay-tag after">after</span>' +
-      '<span class="fade-value" data-fade-value>50%</span>' +
       '</div>'
     );
   }
 
-  function entryHtml(project, entry) {
-    var key = project + '/' + entry.id;
+  function fadeControlsHtml(card) {
+    if (!card.entry.before || !card.entry.after) {
+      return '';
+    }
+    // The range itself is created on demand by ensureFadeControls, so a
+    // card in any other mode has no range input in the DOM at all.
+    return '<div class="fade-controls" data-fade-controls></div>';
+  }
+
+  function ensureFadeControls(card) {
+    var host = card.el.querySelector('[data-fade-controls]');
+    if (!host || host.querySelector('[data-fade-range]')) {
+      return;
+    }
+    var inputId = 'fade-' + card.uid;
+    var value = card.el.dataset.fade;
+    host.innerHTML =
+      '<label class="fade-label" for="' +
+      inputId +
+      '">After opacity</label>' +
+      '<input class="fade-range" id="' +
+      inputId +
+      '" type="range" min="0" max="100" step="1" value="' +
+      value +
+      '" data-fade-range>' +
+      '<output class="fade-readout" for="' +
+      inputId +
+      '" data-fade-readout>' +
+      value +
+      '%</output>';
+    setFade(card, Number(value));
+  }
+
+  function removeFadeControls(card) {
+    var host = card.el.querySelector('[data-fade-controls]');
+    if (host) {
+      host.innerHTML = '';
+    }
+  }
+
+  function cardHtml(card) {
     var localUid = nextUid();
+    var entry = card.entry;
+    var expanded = !card.collapsed;
+    var bodyId = 'body-' + localUid;
     var pixel = '';
     if (entry.status === 'changed') {
       pixel =
@@ -1358,54 +1517,68 @@ const clientJs = String.raw`
     } else if (entry.reason) {
       pixel = entry.reason;
     }
+    card.uid = localUid;
 
     var head =
       '<div class="card-head">' +
-      '<div class="card-title"><span class="status-dot" aria-hidden="true"></span>' +
-      '<h3 id="title-' +
+      '<h3 class="card-title" id="title-' +
       localUid +
-      '">' +
+      '"><button type="button" class="card-toggle" aria-expanded="' +
+      (expanded ? 'true' : 'false') +
+      '" aria-controls="' +
+      bodyId +
+      '" aria-label="' +
+      esc((expanded ? 'Collapse ' : 'Expand ') + card.key) +
+      '"><span class="chevron" aria-hidden="true"></span><span class="status-dot" aria-hidden="true"></span><span class="card-id">' +
       esc(entry.id) +
-      '</h3><span class="badge ' +
+      '</span></button></h3>' +
+      '<span class="badge ' +
       entry.status +
       '">' +
       STATUS_LABELS[entry.status] +
       '</span><span class="project-badge">' +
-      esc(project) +
+      esc(card.project) +
       '</span><span class="pixel-note">' +
       esc(pixel) +
-      '</span></div>' +
+      '</span>' +
       '<div class="card-modes" role="group" aria-label="' +
-      esc('View mode for ' + key) +
+      esc('View mode for ' + card.key) +
       '">' +
       modeButtonsHtml('side') +
       '</div>' +
       '</div>';
 
     var body =
-      '<div class="card-body">' +
+      '<div class="card-body" id="' +
+      bodyId +
+      '"' +
+      (expanded ? '' : ' hidden') +
+      '>' +
+      fadeControlsHtml(card) +
       '<div class="stage stage-side" data-pane="side">' +
-      shotHtml('before', entry, project) +
-      shotHtml('after', entry, project) +
+      shotHtml('before', entry, card.project) +
+      shotHtml('after', entry, card.project) +
       '</div>' +
       '<div class="stage stage-slider" data-pane="slider">' +
-      sliderHtml(entry, project) +
+      sliderHtml(entry, card.project) +
       '</div>' +
       '<div class="stage stage-diff" data-pane="diff">' +
-      diffHtml(entry, project) +
+      diffHtml(entry, card.project) +
       '</div>' +
       '<div class="stage stage-fade" data-pane="fade">' +
-      fadeHtml(entry, project) +
+      fadeHtml(entry, card.project) +
       '</div>' +
       '</div>';
 
     return (
-      '<article class="card mode-side" id="card-' +
+      '<article class="card mode-side' +
+      (expanded ? '' : ' collapsed') +
+      '" id="card-' +
       localUid +
       '" data-key="' +
-      esc(key) +
+      esc(card.key) +
       '" data-project="' +
-      esc(project) +
+      esc(card.project) +
       '" data-id="' +
       esc(entry.id) +
       '" data-status="' +
@@ -1419,104 +1592,82 @@ const clientJs = String.raw`
     );
   }
 
-  function sectionHtml(status, rows) {
-    var label = STATUS_LABELS[status];
-    var bodyId = 'status-body-' + status;
-    var expanded = DEFAULT_EXPANDED[status] === true;
-    var cardsHtml = rows
-      .map(function (row) {
-        return entryHtml(row.project, row.entry);
+  function renderList() {
+    listEl.innerHTML = model
+      .map(function (project, projectIndex) {
+        return (
+          '<section class="project-section" data-project="' +
+          esc(project.name) +
+          '" aria-labelledby="project-heading-' +
+          projectIndex +
+          '"><h2 class="project-heading" id="project-heading-' +
+          projectIndex +
+          '"><span class="project-name">' +
+          esc(project.name) +
+          '</span><span class="project-count" data-project-count>' +
+          project.cards.length +
+          '</span></h2>' +
+          project.cards
+            .map(function (card) {
+              return cardHtml(card);
+            })
+            .join('') +
+          '</section>'
+        );
       })
       .join('');
-    return (
-      '<section class="status-section" data-status="' +
-      status +
-      '" aria-labelledby="status-label-' +
-      status +
-      '"' +
-      (rows.length ? '' : ' hidden') +
-      '><h2 class="section-heading"><button type="button" class="section-toggle" data-section="' +
-      status +
-      '" aria-expanded="' +
-      (expanded ? 'true' : 'false') +
-      '" aria-controls="' +
-      bodyId +
-      '"><span class="chevron" aria-hidden="true"></span><span class="section-label" id="status-label-' +
-      status +
-      '">' +
-      label +
-      '</span><span class="section-count">' +
-      rows.length +
-      '</span></button></h2><div class="section-body" id="' +
-      bodyId +
-      '"' +
-      (expanded ? '' : ' hidden') +
-      '>' +
-      cardsHtml +
-      '</div></section>'
-    );
   }
 
-  function projectHtml(project) {
-    var groups = new Map();
-    project.entries.forEach(function (entry) {
-      var slash = entry.id.indexOf('/');
-      var group = slash === -1 ? entry.id : entry.id.slice(0, slash);
-      var stateName = slash === -1 ? entry.id : entry.id.slice(slash + 1);
-      if (!groups.has(group)) {
-        groups.set(group, []);
-      }
-      groups.get(group).push({ entry: entry, stateName: stateName });
-    });
-
-    var groupHtml = Array.from(groups.entries())
-      .map(function (item) {
-        var group = item[0];
-        var states = item[1];
-        var links = states
-          .map(function (state) {
-            var key = project.name + '/' + state.entry.id;
+  function treeHtml() {
+    return model
+      .map(function (project) {
+        var groups = project.groups
+          .map(function (group) {
+            var links = group.cards
+              .map(function (card) {
+                return (
+                  '<a class="tree-state" href="' +
+                  esc(hashForKey(card.key)) +
+                  '" data-tree-key="' +
+                  esc(card.key) +
+                  '" title="' +
+                  esc(card.key) +
+                  '"><span class="tree-dot ' +
+                  card.status +
+                  '" aria-hidden="true"></span><span class="tree-state-name">' +
+                  esc(card.id) +
+                  '</span><span class="visually-hidden">(' +
+                  STATUS_LABELS[card.status] +
+                  ')</span></a>'
+                );
+              })
+              .join('');
             return (
-              '<a class="tree-state" href="' +
-              esc(hashForKey(key)) +
-              '" data-tree-key="' +
-              esc(key) +
-              '" title="' +
-              esc(key) +
-              '">' +
-              esc(state.entry.id) +
-              '</a>'
+              '<details class="tree-group" open><summary><span class="twist" aria-hidden="true"></span><span class="tree-name">' +
+              esc(group.name) +
+              '</span><span class="tree-count">' +
+              group.cards.length +
+              '</span></summary><div class="tree-states">' +
+              links +
+              '</div></details>'
             );
           })
           .join('');
         return (
-          '<details class="tree-group" open><summary><span class="twist" aria-hidden="true"></span><span class="tree-name">' +
-          esc(group) +
+          '<details class="tree-project" open><summary><span class="twist" aria-hidden="true"></span><span class="tree-name">' +
+          esc(project.name) +
           '</span><span class="tree-count">' +
-          states.length +
-          '</span></summary><div class="tree-states">' +
-          links +
-          '</div></details>'
+          project.cards.length +
+          '</span></summary>' +
+          groups +
+          '</details>'
         );
       })
       .join('');
-
-    return (
-      '<details class="tree-project" open><summary><span class="twist" aria-hidden="true"></span><span class="tree-name">' +
-      esc(project.name) +
-      '</span><span class="tree-count">' +
-      project.entries.length +
-      '</span></summary>' +
-      groupHtml +
-      '</details>'
-    );
   }
 
-  function filterCount(key) {
-    if (key === 'all') {
-      return manifest.totalScreenshots;
-    }
-    return manifest.totals[key] || 0;
+  function renderTree() {
+    treeEl.innerHTML = treeHtml();
   }
 
   function renderFilters() {
@@ -1535,76 +1686,45 @@ const clientJs = String.raw`
     }).join('');
   }
 
-  function renderSections() {
-    var byStatus = {
-      identical: [],
-      changed: [],
-      new: [],
-      missing: []
-    };
-    manifest.projects.forEach(function (project) {
-      project.entries.forEach(function (entry) {
-        if (byStatus[entry.status]) {
-          byStatus[entry.status].push({ project: project.name, entry: entry });
-        }
+  function filterCount(key) {
+    if (key === 'all') {
+      return manifest.totalScreenshots;
+    }
+    return manifest.totals[key] || 0;
+  }
+
+  function collectCards() {
+    model.forEach(function (project) {
+      project.cards.forEach(function (card) {
+        card.el = document.getElementById('card-' + card.uid);
+        cards.push(card);
+        cardByKey.set(card.key, card);
       });
     });
+  }
 
-    sectionsEl.innerHTML = STATUS_ORDER.map(function (status) {
-      var rows = byStatus[status].sort(function (first, second) {
-        var difference =
-          projectRank(first.project) - projectRank(second.project);
-        return difference !== 0
-          ? difference
-          : first.entry.id.localeCompare(second.entry.id);
+  function collectTree() {
+    model.forEach(function (project, projectIndex) {
+      project.treeEl = treeEl.children[projectIndex];
+      project.treeCountEl = project.treeEl.querySelector('.tree-count');
+      var groupEls = project.treeEl.querySelectorAll('.tree-group');
+      project.groups.forEach(function (group, groupIndex) {
+        group.treeEl = groupEls[groupIndex];
+        group.treeCountEl = group.treeEl.querySelector('.tree-count');
+        var links = group.treeEl.querySelectorAll('[data-tree-key]');
+        group.cards.forEach(function (card, cardIndex) {
+          card.treeLink = links[cardIndex];
+          treeLinkByKey.set(card.key, card.treeLink);
+        });
       });
-      return sectionHtml(status, rows);
-    }).join('');
+    });
   }
 
-  function renderTree() {
-    treeEl.innerHTML = manifest.projects.map(projectHtml).join('');
-    treeEmptyEl.hidden = manifest.projects.length > 0;
-    Array.prototype.forEach.call(
-      treeEl.querySelectorAll('[data-tree-key]'),
-      function (link) {
-        treeLinkByKey.set(link.dataset.treeKey, link);
-      }
-    );
-  }
-
-  function hashForKey(key) {
-    return (
-      '#' +
-      key
-        .split('/')
-        .map(function (part) {
-          return encodeURIComponent(part);
-        })
-        .join('/')
-    );
-  }
-
-  function keyFromHash() {
-    var raw = window.location.hash.replace(/^#/, '');
-    if (!raw) {
-      return null;
-    }
-    return raw
-      .split('/')
-      .map(function (part) {
-        try {
-          return decodeURIComponent(part);
-        } catch (error) {
-          return part;
-        }
-      })
-      .join('/');
-  }
+  // ---------------------------------------------------------- selection
 
   function updateTreeActive() {
     treeLinkByKey.forEach(function (link, key) {
-      var active = state.selected && state.selected.dataset.key === key;
+      var active = state.selected && state.selected.key === key;
       link.classList.toggle('active', Boolean(active));
       if (active) {
         link.setAttribute('aria-current', 'true');
@@ -1616,7 +1736,7 @@ const clientJs = String.raw`
 
   function clearSelection() {
     if (state.selected) {
-      state.selected.classList.remove('selected');
+      state.selected.el.classList.remove('selected');
     }
     state.selected = null;
     updateTreeActive();
@@ -1629,8 +1749,8 @@ const clientJs = String.raw`
     );
   }
 
-  function scrollCardIntoView(card, behavior) {
-    card.scrollIntoView({
+  function scrollCardIntoView(element, behavior) {
+    element.scrollIntoView({
       block: 'center',
       behavior: behavior || (prefersReducedMotion() ? 'auto' : 'smooth')
     });
@@ -1642,14 +1762,14 @@ const clientJs = String.raw`
       return;
     }
     if (state.selected && state.selected !== card) {
-      state.selected.classList.remove('selected');
+      state.selected.el.classList.remove('selected');
     }
     state.selected = card;
-    card.classList.add('selected');
+    card.el.classList.add('selected');
     updateTreeActive();
 
     if (options.updateHash !== false) {
-      var hash = hashForKey(card.dataset.key);
+      var hash = hashForKey(card.key);
       if (window.location.hash !== hash) {
         try {
           window.history.replaceState(null, '', hash);
@@ -1659,17 +1779,49 @@ const clientJs = String.raw`
       }
     }
     if (options.scroll) {
-      scrollCardIntoView(card);
+      scrollCardIntoView(card.el);
     }
   }
 
+  // ----------------------------------------------------------- collapse
+
+  function setCollapsed(card, collapsed) {
+    card.collapsed = collapsed;
+    card.el.classList.toggle('collapsed', collapsed);
+    var body = card.el.querySelector('.card-body');
+    if (body) {
+      body.hidden = collapsed;
+    }
+    var toggle = card.el.querySelector('.card-toggle');
+    if (toggle) {
+      toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      toggle.setAttribute(
+        'aria-label',
+        (collapsed ? 'Expand ' : 'Collapse ') + card.key
+      );
+    }
+  }
+
+  function toggleCollapsed(card) {
+    if (card) {
+      setCollapsed(card, !card.collapsed);
+    }
+  }
+
+  // -------------------------------------------------------------- modes
+
   function applyMode(card, mode) {
     MODES.forEach(function (item) {
-      card.classList.toggle('mode-' + item.key, item.key === mode);
+      card.el.classList.toggle('mode-' + item.key, item.key === mode);
     });
-    card.dataset.mode = mode;
+    card.el.dataset.mode = mode;
+    if (mode === 'fade') {
+      ensureFadeControls(card);
+    } else {
+      removeFadeControls(card);
+    }
     Array.prototype.forEach.call(
-      card.querySelectorAll('.card-modes [data-mode]'),
+      card.el.querySelectorAll('.card-modes [data-mode]'),
       function (button) {
         button.setAttribute(
           'aria-pressed',
@@ -1681,8 +1833,8 @@ const clientJs = String.raw`
 
   function setSplit(card, raw) {
     var value = clamp(Math.round(raw), 0, 100);
-    card.dataset.split = String(value);
-    var frame = card.querySelector('.slider-frame');
+    card.el.dataset.split = String(value);
+    var frame = card.el.querySelector('.slider-frame');
     if (!frame) {
       return;
     }
@@ -1704,16 +1856,23 @@ const clientJs = String.raw`
 
   function setFade(card, raw) {
     var value = clamp(Math.round(raw), 0, 100);
-    card.dataset.fade = String(value);
-    var over = card.querySelector('.fade-after');
+    card.el.dataset.fade = String(value);
+    var over = card.el.querySelector('.fade-after');
     if (over) {
       over.style.opacity = String(value / 100);
     }
-    var label = card.querySelector('[data-fade-value]');
-    if (label) {
-      label.textContent = value + '%';
+    var range = card.el.querySelector('[data-fade-range]');
+    if (range) {
+      range.value = String(value);
+      range.setAttribute('aria-valuetext', value + '%');
+    }
+    var readout = card.el.querySelector('[data-fade-readout]');
+    if (readout) {
+      readout.textContent = value + '%';
     }
   }
+
+  // ------------------------------------------------------------- slider
 
   function sliderValueFromEvent(frame, event) {
     var rect = frame.getBoundingClientRect();
@@ -1725,7 +1884,7 @@ const clientJs = String.raw`
 
   function setupSlider(frame, card) {
     frame.addEventListener('pointerdown', function (event) {
-      if (!card.classList.contains('mode-slider')) {
+      if (!card.el.classList.contains('mode-slider')) {
         return;
       }
       if (event.pointerType === 'mouse' && event.button !== 0) {
@@ -1795,7 +1954,7 @@ const clientJs = String.raw`
     if (handle) {
       handle.addEventListener('keydown', function (event) {
         var step = event.shiftKey ? 10 : 5;
-        var value = Number(card.dataset.split);
+        var value = Number(card.el.dataset.split);
         var handled = true;
         if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') {
           value -= step;
@@ -1821,7 +1980,7 @@ const clientJs = String.raw`
   function setupCards() {
     cards.forEach(function (card) {
       Array.prototype.forEach.call(
-        card.querySelectorAll('.slider-frame'),
+        card.el.querySelectorAll('.slider-frame'),
         function (frame) {
           setupSlider(frame, card);
         }
@@ -1829,77 +1988,59 @@ const clientJs = String.raw`
     });
   }
 
-  function isCardVisible(card) {
-    return !card.hidden && !card.closest('[hidden]');
-  }
+  // ------------------------------------------------------------ filters
 
-  function updateTreeVisibility() {
-    var visible = 0;
-    treeLinkByKey.forEach(function (link, key) {
-      var card = cardByKey.get(key);
-      var show = Boolean(card && card.dataset.filterVisible === '1');
-      link.hidden = !show;
-      if (show) {
-        visible += 1;
-      }
-    });
-    Array.prototype.forEach.call(
-      treeEl.querySelectorAll('.tree-group'),
-      function (group) {
-        group.hidden =
-          group.querySelectorAll('.tree-state:not([hidden])').length === 0;
-      }
-    );
-    Array.prototype.forEach.call(
-      treeEl.querySelectorAll('.tree-project'),
-      function (project) {
-        var groups = Array.prototype.slice.call(
-          project.querySelectorAll('.tree-group')
-        );
-        project.hidden =
-          groups.length > 0 &&
-          groups.every(function (group) {
-            return group.hidden;
-          });
-      }
-    );
-    treeEmptyEl.hidden = visible > 0;
+  function isCardVisible(card) {
+    return !card.el.hidden && !card.el.closest('[hidden]');
   }
 
   function applyFilters() {
     var query = state.query.trim().toLowerCase();
     var anyVisible = false;
 
-    Array.prototype.forEach.call(
-      sectionsEl.querySelectorAll('.status-section'),
-      function (section) {
-        var sectionCards = Array.prototype.slice.call(
-          section.querySelectorAll('.card')
-        );
-        var visible = 0;
-
-        sectionCards.forEach(function (card) {
+    model.forEach(function (project) {
+      var projectVisible = 0;
+      project.groups.forEach(function (group) {
+        var groupVisible = 0;
+        group.cards.forEach(function (card) {
           var statusOk =
-            state.status === 'all' || card.dataset.status === state.status;
-          var queryOk =
-            !query || card.dataset.id.toLowerCase().indexOf(query) !== -1;
+            state.status === 'all' || card.status === state.status;
+          var queryOk = !query || card.id.toLowerCase().indexOf(query) !== -1;
           var show = statusOk && queryOk;
-          card.hidden = !show;
-          card.dataset.filterVisible = show ? '1' : '0';
+          card.el.hidden = !show;
+          card.el.dataset.filterVisible = show ? '1' : '0';
+          card.visible = show;
+          if (card.treeLink) {
+            card.treeLink.hidden = !show;
+          }
           if (show) {
-            visible += 1;
-            anyVisible = true;
+            groupVisible += 1;
           }
         });
-
-        section.hidden = visible === 0;
+        if (group.treeEl) {
+          group.treeEl.hidden = groupVisible === 0;
+          group.treeCountEl.textContent = String(groupVisible);
+        }
+        projectVisible += groupVisible;
+      });
+      if (project.treeEl) {
+        project.treeEl.hidden = projectVisible === 0;
+        project.treeCountEl.textContent = String(projectVisible);
       }
-    );
+      if (project.el) {
+        project.el.hidden = projectVisible === 0;
+        project.el.querySelector('[data-project-count]').textContent =
+          String(projectVisible);
+      }
+      if (projectVisible > 0) {
+        anyVisible = true;
+      }
+    });
 
-    if (state.selected && state.selected.hidden) {
+    if (state.selected && state.selected.el.hidden) {
       clearSelection();
     }
-    updateTreeVisibility();
+    treeEmptyEl.hidden = anyVisible;
     emptyEl.hidden = anyVisible;
   }
 
@@ -1933,30 +2074,7 @@ const clientJs = String.raw`
     applyFilters();
   }
 
-  function expandSectionFor(card) {
-    var section = card.closest('.status-section');
-    if (!section) {
-      return;
-    }
-    section.hidden = false;
-    var body = section.querySelector('.section-body');
-    var toggle = section.querySelector('.section-toggle');
-    if (body) {
-      body.hidden = false;
-    }
-    if (toggle) {
-      toggle.setAttribute('aria-expanded', 'true');
-    }
-  }
-
-  function toggleSection(button) {
-    var expanded = button.getAttribute('aria-expanded') === 'true';
-    var body = document.getElementById(button.getAttribute('aria-controls'));
-    button.setAttribute('aria-expanded', String(!expanded));
-    if (body) {
-      body.hidden = expanded;
-    }
-  }
+  // ---------------------------------------------------------- deep links
 
   function revealByKey(key) {
     if (!key) {
@@ -1966,19 +2084,19 @@ const clientJs = String.raw`
     if (!card) {
       return;
     }
-    if (card.hidden) {
+    if (card.el.hidden) {
       resetFilters();
     }
-    expandSectionFor(card);
+    setCollapsed(card, false);
     selectCard(card, { updateHash: true, scroll: false });
-    card.classList.remove('target');
-    void card.offsetWidth;
-    card.classList.add('target');
-    // Expanding a section changes page height; wait two frames so the scroll
+    card.el.classList.remove('target');
+    void card.el.offsetWidth;
+    card.el.classList.add('target');
+    // Expanding a card changes page height; wait two frames so the scroll
     // target is measured against the final layout.
     window.requestAnimationFrame(function () {
       window.requestAnimationFrame(function () {
-        scrollCardIntoView(card, 'auto');
+        scrollCardIntoView(card.el, 'auto');
       });
     });
   }
@@ -2004,31 +2122,46 @@ const clientJs = String.raw`
     }
     var card = visible[next];
     selectCard(card, { updateHash: true, scroll: true });
-    card.focus({ preventScroll: true });
+    card.el.focus({ preventScroll: true });
   }
 
+  // --------------------------------------------------------------- init
+
+  model = buildModel();
   renderFilters();
-  renderSections();
+  renderList();
   renderTree();
-  cards = Array.prototype.slice.call(
-    sectionsEl.querySelectorAll('.card')
-  );
-  cards.forEach(function (card) {
-    cardByKey.set(card.dataset.key, card);
+  collectCards();
+  collectTree();
+  model.forEach(function (project, projectIndex) {
+    project.el = listEl.children[projectIndex];
   });
   setupCards();
   applyFilters();
   revealByHash();
 
+  // Delegated so the lazily created Fade range needs no extra wiring.
+  document.addEventListener('input', function (event) {
+    var range = event.target.closest
+      ? event.target.closest('[data-fade-range]')
+      : null;
+    if (!range) {
+      return;
+    }
+    var rangeCardEl = range.closest('.card');
+    var rangeCard = rangeCardEl
+      ? cardByKey.get(rangeCardEl.dataset.key)
+      : null;
+    if (rangeCard) {
+      selectCard(rangeCard, { updateHash: true, scroll: false });
+      setFade(rangeCard, Number(range.value));
+    }
+  });
+
   document.addEventListener('click', function (event) {
     var filter = event.target.closest('[data-filter]');
     if (filter) {
       setStatus(filter.dataset.filter);
-      return;
-    }
-    var sectionToggle = event.target.closest('.section-toggle');
-    if (sectionToggle) {
-      toggleSection(sectionToggle);
       return;
     }
     var treeLink = event.target.closest('[data-tree-key]');
@@ -2041,21 +2174,35 @@ const clientJs = String.raw`
       }
       return;
     }
-    var cardMode = event.target.closest('.card-modes [data-mode]');
-    if (cardMode) {
-      var modeCard = cardMode.closest('.card');
-      applyMode(modeCard, cardMode.dataset.mode);
-      selectCard(modeCard, { updateHash: true, scroll: false });
+    var cardToggle = event.target.closest('.card-toggle');
+    if (cardToggle) {
+      var toggleEl = cardToggle.closest('.card');
+      var toggleCard = toggleEl ? cardByKey.get(toggleEl.dataset.key) : null;
+      if (toggleCard) {
+        selectCard(toggleCard, { updateHash: true, scroll: false });
+        toggleCollapsed(toggleCard);
+      }
       return;
     }
-    var card = event.target.closest('.card');
+    var cardMode = event.target.closest('.card-modes [data-mode]');
+    if (cardMode) {
+      var modeEl = cardMode.closest('.card');
+      var modeCard = modeEl ? cardByKey.get(modeEl.dataset.key) : null;
+      if (modeCard) {
+        applyMode(modeCard, cardMode.dataset.mode);
+        selectCard(modeCard, { updateHash: true, scroll: false });
+      }
+      return;
+    }
+    var cardEl = event.target.closest('.card');
     if (
-      card &&
-      !event.target.closest(
-        'button, input, label, a, summary, .slider-handle'
-      )
+      cardEl &&
+      !event.target.closest('button, input, label, a, summary, .slider-handle')
     ) {
-      selectCard(card, { updateHash: true, scroll: false });
+      var clicked = cardByKey.get(cardEl.dataset.key);
+      if (clicked) {
+        selectCard(clicked, { updateHash: true, scroll: false });
+      }
     }
   });
 
@@ -2083,21 +2230,52 @@ const clientJs = String.raw`
     if (event.metaKey || event.ctrlKey || event.altKey) {
       return;
     }
+    var inRange = Boolean(
+      event.target.closest && event.target.closest('input[type="range"]')
+    );
     if (
       event.target.closest &&
       event.target.closest(
         'input, textarea, select, [contenteditable="true"]'
-      )
+      ) &&
+      !inRange
     ) {
       return;
     }
     var key = event.key;
+    if (
+      inRange &&
+      (key === 'j' ||
+        key === 'k' ||
+        key === 'ArrowDown' ||
+        key === 'ArrowUp' ||
+        key === 'Enter')
+    ) {
+      // The range handles its own arrow keys; keep selection keys out.
+      return;
+    }
     if (key === 'j' || key === 'ArrowDown') {
       event.preventDefault();
       move(1);
     } else if (key === 'k' || key === 'ArrowUp') {
       event.preventDefault();
       move(-1);
+    } else if (key === 'Enter') {
+      // Toggle the selected card only. A focused toggle button handles its
+      // own Enter through the native click, so ignore interactive targets
+      // here to avoid a double toggle.
+      if (
+        state.selected &&
+        !(
+          event.target.closest &&
+          event.target.closest(
+            'button, a, input, summary, [role="slider"], textarea, select'
+          )
+        )
+      ) {
+        event.preventDefault();
+        toggleCollapsed(state.selected);
+      }
     } else if (key >= '1' && key <= '4') {
       if (state.selected) {
         event.preventDefault();
@@ -2107,15 +2285,15 @@ const clientJs = String.raw`
       var selected = state.selected;
       if (
         selected &&
-        (selected.classList.contains('mode-slider') ||
-          selected.classList.contains('mode-fade'))
+        (selected.el.classList.contains('mode-slider') ||
+          selected.el.classList.contains('mode-fade'))
       ) {
         event.preventDefault();
         var delta = key.toLowerCase() === 'l' ? 5 : -5;
-        if (selected.classList.contains('mode-slider')) {
-          setSplit(selected, Number(selected.dataset.split) + delta);
+        if (selected.el.classList.contains('mode-slider')) {
+          setSplit(selected, Number(selected.el.dataset.split) + delta);
         } else {
-          setFade(selected, Number(selected.dataset.fade) + delta);
+          setFade(selected, Number(selected.el.dataset.fade) + delta);
         }
       }
     } else if (key === 'f' || key === 'F') {
@@ -2172,7 +2350,7 @@ export const renderReportHtml = manifest => {
         <label class="search"><span class="visually-hidden">Filter by screenshot id</span><input id="search" type="search" placeholder="Filter ids..." autocomplete="off" spellcheck="false" /></label>
         <button type="button" class="tree-toggle" id="tree-toggle" aria-expanded="false" aria-controls="tree-panel">Contents</button>
       </div>
-      <p class="keyhint"><kbd>j</kbd>/<kbd>k</kbd> or <kbd>&darr;</kbd>/<kbd>&uarr;</kbd> select &middot; <kbd>1</kbd>&ndash;<kbd>4</kbd> mode for selected &middot; <kbd>h</kbd>/<kbd>l</kbd> adjust slider or fade &middot; <kbd>f</kbd> filter changed</p>
+      <p class="keyhint"><kbd>j</kbd>/<kbd>k</kbd> or <kbd>&darr;</kbd>/<kbd>&uarr;</kbd> select &middot; <kbd>Enter</kbd> collapse card &middot; <kbd>1</kbd>&ndash;<kbd>4</kbd> mode for selected &middot; <kbd>h</kbd>/<kbd>l</kbd> adjust slider or opacity &middot; <kbd>f</kbd> filter changed</p>
       <div class="report-layout">
         <aside class="sidebar" id="tree-panel" aria-label="Screenshot tree">
           <div class="tree-title"><span>Contents</span><span class="n">${manifest.totalScreenshots}</span></div>
@@ -2181,7 +2359,7 @@ export const renderReportHtml = manifest => {
         </aside>
         <div class="content">
           <p class="empty" id="empty" hidden>No screenshots match this filter.</p>
-          <div id="sections"></div>
+          <div id="card-list"></div>
         </div>
       </div>
       <footer>Before ${escapeHtml(before.label)} &rarr; after ${escapeHtml(

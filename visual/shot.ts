@@ -62,7 +62,8 @@ const waitForFrames = (page: Page, count: number) =>
 
 /**
  * Captures `page` into the current store as `<id>.png`.
- * `id` uses story ids, so `spike/Map` becomes `spike/Map.png`.
+ * `id` uses story ids, so `landscape-view/view` becomes
+ * `landscape-view/view.png`.
  */
 export const shot = async (page: Page, id: string) => {
   const { project, workerIndex } = test.info();
