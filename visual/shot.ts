@@ -88,10 +88,27 @@ export const shot = async (page: Page, id: string) => {
   // maps that were actually registered by the browser-side registry.
   await settle(page);
 
-  const buffer = await page.screenshot({
-    animations: 'disabled',
-    caret: 'hide',
-  });
+  const capture = () =>
+    page.screenshot({ animations: 'disabled', caret: 'hide' });
+
+  // A map can repaint on the frame after the readiness checks (a late layer or
+  // source). Capture until two consecutive frames match so the stored image is
+  // stable, not merely "ready".
+  let buffer = await capture();
+  let stable = false;
+  for (let attempt = 0; attempt < 4; attempt += 1) {
+    await page.waitForTimeout(150);
+    const next = await capture();
+    if (next.equals(buffer)) {
+      buffer = next;
+      stable = true;
+      break;
+    }
+    buffer = next;
+  }
+  if (!stable) {
+    console.warn(`[visual] ${id}: screenshot did not stabilise after 4 frames`);
+  }
 
   await mkdir(path.dirname(absolute), { recursive: true });
   await writeFile(absolute, buffer);
