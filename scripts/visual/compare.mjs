@@ -23,7 +23,7 @@ import {
   writeFile,
 } from 'node:fs/promises';
 import path from 'node:path';
-import { renderReportHtml } from './report.mjs';
+import { renderEmbedHtml, renderReportHtml } from './report.mjs';
 import pixelmatch from 'pixelmatch';
 import pngjs from 'pngjs';
 
@@ -604,6 +604,10 @@ const compareStores = async ({ dirA, dirB, out }) => {
   await writeFile(
     path.join(reportDir, 'index.html'),
     renderReportHtml(manifest)
+  );
+  await writeFile(
+    path.join(reportDir, 'embed.html'),
+    renderEmbedHtml(manifest)
   );
   await writeFile(
     path.join(reportDir, 'summary.json'),

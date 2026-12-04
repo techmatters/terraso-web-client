@@ -103,6 +103,7 @@
     "prepare": "husky",
     "visual:test": "playwright test --config playwright.visual.config.ts",
     "visual:compare": "node scripts/visual/compare.mjs",
+    "visual:ci-summary": "node scripts/visual/ci-summary.mjs",
     "visual:fixtures": "node scripts/visual/build-map-fixtures.mjs"
   },
   "browserslist": [

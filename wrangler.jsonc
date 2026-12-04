@@ -1,0 +1,12 @@
+// Workers static assets configuration for the visual report.
+// The GitHub workflow deploys the same ./report directory to Cloudflare Pages
+// (see visual/README.md); this config is the validated Workers fallback and is
+// what `npx wrangler deploy --dry-run` checks locally.
+{
+  "name": "terraso-visual-report",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./report"
+  },
+  "preview_urls": true
+}

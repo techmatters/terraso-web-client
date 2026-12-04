@@ -1653,3 +1653,41 @@ export const renderReportHtml = manifest => {
 </html>
 `;
 };
+
+/**
+ * `embed.html` wraps the report in a full-viewport iframe. GitHub strips
+ * inline iframes from comments, so the PR comment links here instead.
+ */
+export const renderEmbedHtml = manifest => `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Visual diff (embedded): ${escapeHtml(
+      manifest.before.label
+    )} &rarr; ${escapeHtml(manifest.after.label)}</title>
+    <style>
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+        background: #0a0f1d;
+      }
+      iframe {
+        display: block;
+        width: 100%;
+        height: 100%;
+        border: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <iframe
+      src="index.html?embed=1"
+      title="Visual diff report"
+      loading="eager"
+    ></iframe>
+    <noscript><a href="index.html?embed=1">Open the visual diff report</a></noscript>
+  </body>
+</html>
+`;

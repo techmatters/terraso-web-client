@@ -1,0 +1,342 @@
+name: visual
+
+# Visual regression report for pull requests.
+#
+# Design:
+# - `push` to main (and workflow_dispatch) runs the Playwright visual suite and
+#   stores the screenshots as an artifact and as an actions/cache entry keyed
+#   `visual-screenshots-<full sha>`.
+# - `pull_request` computes the merge-base, restores that baseline from cache,
+#   and falls back to running the base commit in a git worktree only when the
+#   base commit contains the harness. A missing baseline emits a report with
+#   only "after" images (every screenshot is marked new) and never fails the job.
+# - The head suite is always run from the PR checkout. Comparison is report-only:
+#   `compare.mjs` is never called with `--fail-on-diff`, so screenshot changes
+#   never gate the PR.
+# - Deploy and comment only run for same-repository PRs. Fork PRs still run the
+#   suite and upload the artifact.
+#
+# Required repository secrets (for deployment):
+#   CLOUDFLARE_API_TOKEN   - Cloudflare API token with "Cloudflare Pages: Edit"
+#   CLOUDFLARE_ACCOUNT_ID  - the Cloudflare account id that owns the Pages project
+# Optional repository variable:
+#   CLOUDFLARE_PAGES_PROJECT - Pages project name (default: terraso-visual-report)
+#
+# The workflow deliberately does not use `pull_request_target`: fork PRs never
+# receive secrets, and the deploy/comment steps are skipped for them.
+
+on:
+  pull_request:
+    branches:
+      - main
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+  actions: read
+
+# One run per PR (or ref for pushes/manual runs); a new push cancels the
+# previous report, because only the latest head is interesting.
+concurrency:
+  group: visual-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  visual:
+    name: Visual regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # `HAS_CLOUDFLARE_TOKEN` is the non-secret indirection that makes the
+      # secret usable in a step-level `if:` (`env.HAS_CLOUDFLARE_TOKEN == 'true'`).
+      # The actual credentials are scoped to the deploy step only, so the
+      # Playwright suite (which runs PR code) never sees them. Secrets are empty
+      # for fork pull requests, so the deploy step skips cleanly.
+      HAS_CLOUDFLARE_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+      PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'terraso-visual-report' }}
+      WRANGLER_VERSION: '4.171.0'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: '.tool-versions'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Compute store keys
+        id: stores
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          PUSH_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+            base_sha="$(git merge-base "origin/${BASE_REF}" HEAD | head -n 1)"
+            head_sha="$PUSH_SHA"
+          else
+            base_sha=""
+            head_sha="$PUSH_SHA"
+          fi
+
+          echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
+          echo "head_store=.screenshots/$head_sha" >> "$GITHUB_OUTPUT"
+          if [ -n "$base_sha" ]; then
+            echo "base_store=.screenshots/$base_sha" >> "$GITHUB_OUTPUT"
+          else
+            echo "base_store=" >> "$GITHUB_OUTPUT"
+          fi
+
+      # The cache key is deterministic per baseline commit and does not clash
+      # between runs. Main pushes populate it; PRs only read it.
+      - name: Restore baseline screenshots
+        id: baseline-cache
+        if: github.event_name == 'pull_request' && steps.stores.outputs.base_store != ''
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ steps.stores.outputs.base_store }}
+          key: visual-screenshots-${{ steps.stores.outputs.base_sha }}
+          fail-on-cache-miss: false
+
+      - name: Check baseline commit for the visual harness
+        id: baseline-check
+        if: github.event_name == 'pull_request' && steps.baseline-cache.outputs.cache-hit != 'true'
+        env:
+          BASE_SHA: ${{ steps.stores.outputs.base_sha }}
+        run: |
+          if git cat-file -e "${BASE_SHA}:playwright.visual.config.ts" 2>/dev/null; then
+            echo "has_harness=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_harness=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=No visual baseline::${BASE_SHA} does not contain playwright.visual.config.ts; skipping the baseline run."
+          fi
+
+      # Baseline failures are reported as a no-baseline run, not as a failed
+      # visual job: the baseline is best-effort. `continue-on-error` keeps the
+      # job alive; `Resolve baseline` only accepts a successful run.
+      - name: Run baseline suite in a worktree
+        id: baseline-run
+        if: github.event_name == 'pull_request' && steps.baseline-check.outputs.has_harness == 'true'
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ steps.stores.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          worktree="$RUNNER_TEMP/visual-base"
+          rm -rf "$worktree"
+          git worktree add --detach "$worktree" "$BASE_SHA"
+          cd "$worktree"
+          npm ci
+          npx playwright install chromium
+          VISUAL_STORE="$BASE_SHA" npx playwright test --config playwright.visual.config.ts
+          mkdir -p "$GITHUB_WORKSPACE/.screenshots"
+          cp -R ".screenshots/${BASE_SHA}" "$GITHUB_WORKSPACE/.screenshots/${BASE_SHA}"
+
+      - name: Resolve baseline
+        id: baseline
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_STORE: ${{ steps.stores.outputs.base_store }}
+          CACHE_HIT: ${{ steps.baseline-cache.outputs.cache-hit }}
+          BASELINE_OUTCOME: ${{ steps.baseline-run.outcome }}
+        run: |
+          set -euo pipefail
+          available=false
+          if [ -n "$BASE_STORE" ] && [ -f "$BASE_STORE/run.json" ]; then
+            if [ "$CACHE_HIT" = "true" ] || [ "$BASELINE_OUTCOME" = "success" ]; then
+              available=true
+            fi
+          fi
+
+          if [ "$available" = "true" ]; then
+            echo "store=$BASE_STORE" >> "$GITHUB_OUTPUT"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            # compare.mjs has no "after only" mode; an empty directory produces
+            # a valid report with only after images, all classified as new.
+            rm -rf .screenshots/no-baseline
+            mkdir -p .screenshots/no-baseline
+            echo "store=.screenshots/no-baseline" >> "$GITHUB_OUTPUT"
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=No visual baseline::Comparing the head run against an empty store; every screenshot will be reported as new."
+          fi
+
+      - name: Run visual suite
+        id: head-run
+        env:
+          VISUAL_STORE: ${{ steps.stores.outputs.head_sha }}
+        run: npx playwright test --config playwright.visual.config.ts
+
+      - name: Build comparison report
+        id: compare
+        if: github.event_name == 'pull_request' && steps.head-run.outcome == 'success'
+        env:
+          BASE_STORE: ${{ steps.baseline.outputs.store }}
+          HEAD_STORE: ${{ steps.stores.outputs.head_store }}
+        run: node scripts/visual/compare.mjs "$BASE_STORE" "$HEAD_STORE" --out report
+
+      - name: Upload screenshots and report
+        if: always() && steps.stores.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-${{ steps.stores.outputs.head_sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .screenshots
+            report
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Save baseline screenshots to cache
+        if: github.event_name != 'pull_request' && steps.head-run.outcome == 'success'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ steps.stores.outputs.head_store }}
+          key: visual-screenshots-${{ steps.stores.outputs.head_sha }}
+
+      # Cloudflare Pages branch deploy. `--branch pr-<number>` gives a stable
+      # alias at https://pr-<number>.<project>.pages.dev. This is deliberately
+      # not Workers static assets: `wrangler versions upload --preview-alias`
+      # cannot create a Worker on first use (only `wrangler deploy` can), and a
+      # bootstrap production deploy would publish PR content at the production
+      # URL. Pages creates the project on first use and deploys a preview.
+      - name: Deploy report to Cloudflare Pages
+        id: deploy
+        if: github.event_name == 'pull_request' && steps.compare.outcome == 'success' && github.event.pull_request.head.repo.full_name == github.repository && env.HAS_CLOUDFLARE_TOKEN == 'true'
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ steps.stores.outputs.head_sha }}
+          NO_COLOR: '1'
+        run: |
+          set -euo pipefail
+          wrangler=(npx --yes "wrangler@${WRANGLER_VERSION}")
+          log="$RUNNER_TEMP/wrangler-pages.log"
+          branch="pr-${PR_NUMBER}"
+
+          # The project must exist before a direct upload; creating it is
+          # idempotent for our purposes (an existing project makes this exit 1).
+          if ! "${wrangler[@]}" pages project create "$PAGES_PROJECT" --production-branch main; then
+            echo "::notice title=Cloudflare Pages project::${PAGES_PROJECT} already exists or could not be created; continuing with the deploy."
+          fi
+
+          set +e
+          "${wrangler[@]}" pages deploy report \
+            --project-name "$PAGES_PROJECT" \
+            --branch "$branch" \
+            --commit-hash "$HEAD_SHA" \
+            --commit-message "Visual report for PR #${PR_NUMBER} (${HEAD_SHA})" \
+            2>&1 | tee "$log"
+          status=${PIPESTATUS[0]}
+          set -e
+
+          if [ "$status" -ne 0 ]; then
+            echo "::warning title=Cloudflare deploy failed::The visual report is still available in the workflow artifact."
+            echo "url=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          url="$(sed -n 's/.*Deployment alias URL: *\(https:\/\/[^[:space:]]*\.pages\.dev\).*/\1/p' "$log" | tail -n 1)"
+          if [ -z "$url" ]; then
+            url="$(grep -oE 'https://[^[:space:]]+\.pages\.dev' "$log" | tail -n 1 || true)"
+          fi
+          if [ -z "$url" ]; then
+            echo "::warning title=Cloudflare deploy URL::Could not find a deployment URL in the wrangler output."
+            echo "url=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          url="${url%/}"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "### Visual report" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Report: ${url}/index.html" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Embedded preview: ${url}/embed.html" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Build PR comment
+        id: comment
+        if: github.event_name == 'pull_request' && steps.compare.outcome == 'success'
+        continue-on-error: true
+        env:
+          REPORT_URL: ${{ steps.deploy.outputs.url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          NO_BASELINE: ${{ steps.baseline.outputs.available != 'true' }}
+        run: |
+          set -euo pipefail
+          args=(--report report --out "$RUNNER_TEMP/visual-comment.md" --run-url "$RUN_URL")
+          if [ -n "$REPORT_URL" ]; then
+            args+=(--report-url "$REPORT_URL")
+          fi
+          if [ "$NO_BASELINE" = "true" ]; then
+            args+=(--no-baseline)
+          fi
+          node scripts/visual/ci-summary.mjs "${args[@]}"
+
+      # Update the previous bot comment (hidden marker) instead of posting a
+      # new one. Issue comments (not review comments) host the summary: the
+      # `pulls.*ReviewComment*` APIs only address file/line comments.
+      # `pull-requests: write` is enough for issue comments on same-repo PRs;
+      # fork PRs are skipped above because their token is read-only.
+      - name: Post or update PR comment
+        if: github.event_name == 'pull_request' && steps.compare.outcome == 'success' && steps.comment.outcome == 'success' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- visual-report -->';
+            const body = fs.readFileSync(
+              `${process.env.RUNNER_TEMP}/visual-comment.md`,
+              'utf8'
+            );
+            const comments = await github.paginate(
+              github.rest.issues.listComments,
+              {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                per_page: 100,
+              }
+            );
+            const existing = comments.find(
+              comment =>
+                comment.user &&
+                comment.user.type === 'Bot' &&
+                comment.body &&
+                comment.body.includes(marker)
+            );
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }

@@ -1,4 +1,4 @@
-# Visual regression harness (phase 3)
+# Visual regression harness (phase 4)
 
 Screenshot-based visual testing for the Terraso web client, built on Playwright with a
 standalone **gallery** page that mounts individual React stories. Phase 0 proved the spine
@@ -8,7 +8,9 @@ project, story enumeration and a typed scenario pattern. Phase 2 adds the real c
 story map viewer/editor, landscape view/list, a data visualization and a landscape form,
 with interaction states in the editor and a browser-side map registry for stories that
 render `<Map>` internally. Phase 3 replaces the crude compare output with a standalone,
-iframe-friendly viewer and makes the compare command report-only by default.
+iframe-friendly viewer and makes the compare command report-only by default. Phase 4 adds
+the pull request workflow: a cached merge-base baseline, a Cloudflare Pages preview of the
+report, and an upserted summary comment.
 
 ```
 visual/
@@ -67,6 +69,9 @@ Supporting files outside this directory:
 | `scripts/visual/build-map-fixtures.mjs` | Regenerates `visual/public/map/*` and the glyph PBF                |
 | `scripts/visual/compare.mjs`            | Compares two stores, emits the standalone report                   |
 | `scripts/visual/report.mjs`             | Report HTML/CSS/JS template (inlined by `compare.mjs`)             |
+| `scripts/visual/ci-summary.mjs`         | `summary.json` -> PR comment markdown (used by the workflow)        |
+| `.github/workflows/visual.yml`          | PR visual report: baseline, suite, Pages deploy, comment           |
+| `wrangler.jsonc`                        | Workers static assets config for the report (validated fallback)   |
 
 ## Commands
 
@@ -81,6 +86,13 @@ VISUAL_RUN=2 npx playwright test --config playwright.visual.config.ts
 # Compare two runs. Report-only by default; --fail-on-diff opts into exit 1.
 npm run visual:compare -- .screenshots/<key>-run1 .screenshots/<key>-run2
 npm run visual:compare -- .screenshots/<key>-run1 .screenshots/<key>-run2 --fail-on-diff
+
+# Build the PR comment body from a report (used by .github/workflows/visual.yml).
+npm run visual:ci-summary -- --report report --out /tmp/comment.md \
+  --report-url https://pr-42.terraso-visual-report.pages.dev
+
+# Validate the Workers static-assets fallback config against a generated report/.
+npx wrangler@4.171.0 deploy --dry-run --outdir /tmp/wrangler-dryrun
 ```
 
 `VISUAL_RUN` is optional; without it both runs land in the same store directory and
@@ -184,6 +196,7 @@ warning, not a gate; `--fail-on-diff` only looks at screenshot statuses.
 ```
 report/
 ├── index.html                     # all CSS/JS inline, manifest inlined as JSON
+├── embed.html                     # full-viewport iframe of index.html?embed=1
 ├── summary.json                   # counts, changed ids, labels/shas, warnings
 ├── summary.md                     # short PR-comment summary
 └── images/
@@ -211,9 +224,136 @@ opened from `file://` or deployed without `../.screenshots`. `report/` is gitign
 - Keyboard: `j`/`k` or arrows move between visible cards, `1`-`4` switch the global mode,
   `f` toggles the Changed filter, `Enter` expands/collapses an identical card.
 - `?embed=1` hides the title/run labels, keeps the summary badges, and reduces padding for
-  an iframe in a GitHub comment. It works at 720px and 1280px with no horizontal scroll.
+  the standalone `embed.html` wrapper. GitHub comments cannot inline iframes, so the PR
+  comment links to `embed.html` instead. It works at 720px and 1280px with no horizontal
+  scroll.
 - Accessibility: real `<button>` elements, `aria-pressed` toggles, labelled range inputs,
   alt text on every image, visible focus rings, and reduced-motion handling.
+
+## CI workflow (phase 4)
+
+`.github/workflows/visual.yml` runs the suite on `pull_request` to `main`, `push` to `main`
+and `workflow_dispatch`. It never gates a pull request: `compare.mjs` is never called with
+`--fail-on-diff`, there is no required check, and baseline/deploy/comment failures are
+handled without failing the run. The job fails only when the suite (or the comparison
+itself) breaks.
+
+Permissions are `contents: read`, `pull-requests: write` and `actions: read`. A
+`concurrency` group per PR (`visual-pull_request-<number>`) cancels the previous run when
+a new push arrives.
+
+### Baseline strategy
+
+| Event | Baseline | Head run | Cache / artifact |
+| --- | --- | --- | --- |
+| `push` to `main`, `workflow_dispatch` | none | `VISUAL_STORE=<github.sha>` | cache key `visual-screenshots-<full sha>`; artifact `visual-<sha>-<run_id>-<attempt>` |
+| `pull_request`, cache hit | restored `.screenshots/<merge-base>` | `VISUAL_STORE=<github.sha>` (the PR merge commit) | artifact contains the head store and report |
+| `pull_request`, no cache, base has the harness | base commit run in a `git worktree` | same | artifact only; PR runs do not overwrite the cache |
+| `pull_request`, no baseline | empty `.screenshots/no-baseline` | same | report still generated |
+
+The PR baseline is `git merge-base origin/<base_ref> HEAD` (computed after
+`fetch-depth: 0` plus an explicit fetch of the base branch). The cache key is exactly
+`visual-screenshots-<full base sha>`; caches saved on `main` are visible to PRs that target
+`main`. `actions/cache` entries are immutable, so a rerun for the same SHA keeps the first
+baseline (the suite is deterministic).
+
+When the cache misses, the workflow checks
+`git cat-file -e <base>:playwright.visual.config.ts`. If it exists, it creates a detached
+worktree at the base commit, runs `npm ci`, `npx playwright install chromium` and
+`VISUAL_STORE=<base> npx playwright test --config playwright.visual.config.ts`, then copies
+`.screenshots/<base>` back into the PR workspace. A base run that fails is treated as "no
+baseline"; it does not fail the job.
+
+**No-baseline reports do not compare the head against itself.** `compare.mjs` has no
+"after only" mode, so the workflow passes the empty `.screenshots/no-baseline` directory as
+the before store. The report header reads `no-baseline` and every screenshot is classified
+`new`, which is honest; the comment adds an explicit "No baseline" note. The compare command
+is still report-only.
+
+Artifacts are named `visual-<full head sha>-<run_id>-<run_attempt>` and contain
+`.screenshots` (head plus a fallback baseline, when present) and `report/`, with 14-day
+retention. Cache writes happen only outside PR runs.
+
+### Deployment
+
+The report is deployed to Cloudflare Pages with a per-PR branch deploy:
+
+```bash
+npx wrangler@4.171.0 pages project create "$PAGES_PROJECT" --production-branch main  # idempotent; ignore "already exists"
+npx wrangler@4.171.0 pages deploy report \
+  --project-name "$PAGES_PROJECT" \
+  --branch "pr-<number>" \
+  --commit-hash "<head sha>" \
+  --commit-message "Visual report for PR #<number>"
+```
+
+Pages creates a stable alias `https://pr-<number>.<project>.pages.dev` (the alias is
+lowercased and non-alphanumerics become hyphens, which `pr-<number>` already satisfies) and
+prints `Deployment alias URL: <url>`; the workflow captures that into `$GITHUB_OUTPUT` and
+falls back to the last `*.pages.dev` URL in the output. The deployment is public.
+
+Required repository secrets:
+
+| Secret | Purpose |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | API token with **Cloudflare Pages: Edit** (and account read) |
+| `CLOUDFLARE_ACCOUNT_ID` | Account that owns the Pages project |
+
+Optional repository variable `CLOUDFLARE_PAGES_PROJECT` overrides the default project name
+`terraso-visual-report`. The workflow creates the project on the first deploy and tolerates
+the "already exists" error on later runs.
+
+**Workers static assets were evaluated and rejected for this use case.** Wrangler 4.171.0
+supports `wrangler versions upload --preview-alias pr-<number>` and Workers static assets
+config (`assets.directory`), but `versions upload` fails on the first upload because only
+`wrangler deploy` can create a Worker. Bootstrapping with `wrangler deploy` would publish PR
+content at the production URL, and Cloudflare's own docs now recommend Previews rather than
+aliased version URLs for PR testing (aliases expire with version retention). Pages gives a
+working first-run preview after an idempotent `pages project create`, a stable branch alias
+and a URL on stdout. `wrangler.jsonc` is still committed as the validated Workers fallback
+(`assets.directory: "./report"`, `preview_urls: true`); the workflow itself deploys with
+Pages. `npx wrangler@4.171.0 deploy --dry-run --outdir /tmp/wrangler-dryrun` succeeds
+locally against a generated `report/` (113 files, no bindings), which is how the config is
+checked without cloud credentials.
+
+Deploy runs only when `CLOUDFLARE_API_TOKEN` is set. A non-secret
+`HAS_CLOUDFLARE_TOKEN` job env makes the condition usable in a step-level `if:`; the
+credentials themselves are scoped to the deploy step, so the Playwright suite (which runs
+PR code) never sees them. Fork PRs have no secrets: they run the suite and upload the
+artifact, but skip deploy **and** comment. Deploy and comment steps are `continue-on-error`,
+so a Cloudflare outage cannot turn a visual report into a failing PR check.
+
+### PR comment
+
+`scripts/visual/ci-summary.mjs` turns `report/summary.json` into the comment body. The first
+line is the hidden marker `<!-- visual-report -->`. `actions/github-script` pages through
+the PR's issue comments, finds the previous bot comment containing the marker, and updates
+it with `issues.updateComment` (or creates one with `issues.createComment` on the first
+run). This is a normal conversation comment, not a diff review comment: the phase 4 sketch
+mentioned `pulls.listReviewComments`/`updateReviewComment`, but those APIs only address
+comments attached to files/lines and cannot host the summary. The issue-comment APIs are the
+correct equivalent.
+
+The comment contains:
+
+- the summary table (identical/changed/new/missing per project and total), skipped stories,
+  and a collapsible list of changed screenshot ids with pixel counts and percentages;
+- a link to the hosted report, a link labelled **Open embedded preview**, and the workflow
+  run;
+- a "No baseline" callout when applicable, plus the existing fingerprint warning when the
+  runs are not directly comparable;
+- when the deployment is public and at least one screenshot changed, one markdown image of
+  the first changed screenshot (`/images/after/<project>/<id>.png`) so the comment shows a
+  visual without leaving GitHub.
+
+**GitHub sanitizes `<iframe>` out of comments**, so the comment cannot inline the viewer.
+That is why the report ships `embed.html`, which wraps `index.html?embed=1` in a
+full-viewport iframe; the comment links to that page instead. The embedded report was
+re-verified at 720px wide (no horizontal scroll, no broken images).
+
+When no Cloudflare credentials are configured (or the deploy fails), the comment is still
+posted for same-repository PRs with a note that the report is in the workflow artifact. Fork
+PRs are skipped entirely because their `GITHUB_TOKEN` is read-only.
 
 ## Adding a story
 
@@ -608,6 +748,40 @@ fontstack names contain spaces and commas, which makes a static path fragile.
   normal per-id statuses, not as `skipped`.
 - **The header warning is a warning.** It does not change the exit code; `summary.json`
   records `comparable` and `fingerprintDifferences` for downstream automation.
+
+### Phase 4 decisions
+
+- **Cloudflare Pages, not Workers static assets, for the workflow deploy.** Wrangler 4.171.0
+  supports `versions upload --preview-alias`, but `versions upload` cannot create a Worker on
+  first use (only `wrangler deploy` can), and a bootstrap `wrangler deploy` would publish PR
+  content at the production URL. Pages creates the project on first deploy and gives a
+  stable `--branch pr-<number>` alias. `wrangler.jsonc` remains the
+  validated Workers fallback (`wrangler deploy --dry-run`), but the workflow uses Pages.
+- **The baseline is best-effort, never a gate.** A cache miss triggers a base worktree run
+  only when the base commit contains `playwright.visual.config.ts`; any base failure falls
+  back to a no-baseline report. Baseline failures never fail the visual job.
+- **No baseline = empty store, not self-comparison.** Passing `.screenshots/no-baseline` to
+  `compare.mjs` produces a standalone report with only "after" images and every screenshot
+  marked `new`. Comparing the head against itself would report a misleading all-identical
+  run.
+- **The comment is generated from `summary.json`, not `summary.md`.** `ci-summary.mjs` needs
+  the structured changed list for the collapsible list, the first-image URL and the hidden
+  marker; `summary.md` remains a convenient human-readable artifact.
+- **Top-level issue comments, not review comments.** `pulls.listReviewComments` and
+  `pulls.updateReviewComment` only address file/line review comments. The summary is a
+  conversation comment, so the workflow uses `issues.listComments`,
+  `issues.updateComment` and `issues.createComment`; the marker-based upsert behaves the
+  same way the sketch intended.
+- **Fork PRs never see secrets.** `pull_request` (not `pull_request_target`) keeps the
+  workflow safe: forks run the suite and upload the artifact, while deploy/comment are
+  skipped. Same-repository PRs without Cloudflare credentials still get the summary comment
+  with an artifact note.
+- **Deploy, cache-save and comment are non-fatal.** They use `continue-on-error` so a
+  Cloudflare/cache/API outage cannot turn a pixel change (or a report) into a red required
+  check. The suite and comparison remain the only failure sources.
+- **`embed.html` is part of the report contract.** It wraps `index.html?embed=1` in a
+  full-viewport iframe, so the comment can link to a GitHub-friendly page; GitHub strips
+  inline iframes from comments.
 
 ## Known gaps
 
