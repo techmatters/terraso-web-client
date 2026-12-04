@@ -6,6 +6,7 @@
  *   visual/public/map/graticule-5.geojson
  *   visual/public/map/graticule-30.geojson
  *   visual/public/map/style.json
+ *   visual/public/map/terrain.png
  *   visual/fixtures/map/glyphs-0-255.pbf   (downloaded once, committed)
  *
  * Run with: node scripts/visual/build-map-fixtures.mjs
@@ -23,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
+import { PNG } from 'pngjs';
 import { feature } from 'topojson-client';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -159,6 +161,25 @@ const buildStyle = () => ({
   ],
 });
 
+// -------------------------------------------------------------- terrain
+
+// A flat 256x256 DEM tile. StoryMap and LandscapeListMap leave the DEM source
+// enabled; with pitch 0 the height data is invisible, but the source has to
+// resolve through the intercepted TileJSON instead of api.mapbox.com.
+const buildTerrain = () => {
+  const png = new PNG({ width: 256, height: 256 });
+  for (let i = 0; i < png.data.length; i += 4) {
+    png.data[i] = 128;
+    png.data[i + 1] = 128;
+    png.data[i + 2] = 128;
+    png.data[i + 3] = 255;
+  }
+  const file = join(mapDir, 'terrain.png');
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, PNG.sync.write(png));
+  console.log(`wrote ${file}`);
+};
+
 // --------------------------------------------------------------- glyphs
 
 const downloadGlyphs = async () => {
@@ -183,6 +204,7 @@ const main = async () => {
   writeJson(join(mapDir, 'graticule-5.geojson'), buildGraticule(5));
   writeJson(join(mapDir, 'graticule-30.geojson'), buildGraticule(30));
   writeJson(join(mapDir, 'style.json'), buildStyle(), { pretty: true });
+  buildTerrain();
   await downloadGlyphs();
 };
 

@@ -67,7 +67,11 @@ export default defineConfig({
           ],
         },
       },
-      testIgnore: ['**/spike.spec.ts', '**/editor.spec.ts'],
+      testIgnore: [
+        '**/spike.spec.ts',
+        '**/editor.spec.ts',
+        '**/story-map-editor.spec.ts',
+      ],
     },
   ],
   webServer: {

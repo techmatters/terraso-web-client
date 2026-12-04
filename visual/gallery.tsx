@@ -23,8 +23,10 @@
 
 import { Component, ComponentType, ReactNode } from 'react';
 import { clearApiFixtures } from './fixtures/api';
-import mapboxgl from 'mapbox-gl';
+import { clearMapRegistry, installMapRegistry } from './fixtures/mapRegistry';
 import { createRoot, Root } from 'react-dom/client';
+
+import mapboxgl from 'terraso-web-client/gis/mapbox';
 
 // Self-hosted fonts: no network at capture time.
 import '@fontsource/lato/400.css';
@@ -81,6 +83,10 @@ if (mapboxgl.config.EVENTS_URL) {
     writable: true,
   });
 }
+
+// Register every mapbox map the stories create. Stories that render `<Map>`
+// directly cannot include `<MapReady>`, so `shot()` waits on this instead.
+installMapRegistry();
 
 type MountRequest = {
   story: string;
@@ -171,6 +177,7 @@ const mount = async ({ story, props }: MountRequest) => {
   delete document.documentElement.dataset.visualReady;
 
   root?.unmount();
+  clearMapRegistry();
   root = createRoot(container);
   root.render(
     <VisualErrorBoundary>
@@ -191,6 +198,7 @@ const mount = async ({ story, props }: MountRequest) => {
 const unmount = () => {
   root?.unmount();
   root = null;
+  clearMapRegistry();
   delete document.documentElement.dataset.visualReady;
 };
 

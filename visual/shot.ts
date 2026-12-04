@@ -18,6 +18,7 @@
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { settle } from './fixtures/maps';
 import { projectScreenshotsDir } from './store';
 import { Page, test } from '@playwright/test';
 
@@ -80,6 +81,11 @@ export const shot = async (page: Page, id: string) => {
     return true;
   });
   await waitForFrames(page, 2);
+
+  // Scroll/camera animations and late map sources can still be in flight;
+  // `settle` is a no-op layout-wise for static stories and waits only for
+  // maps that were actually registered by the browser-side registry.
+  await settle(page);
 
   const buffer = await page.screenshot({
     animations: 'disabled',

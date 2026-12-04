@@ -41,10 +41,16 @@ export const clearApiFixtures = () => {
 const OPERATION_NAME = /\b(?:query|mutation|subscription)\s+(\w+)/;
 
 export const operationName = (query: unknown) => {
-  if (typeof query !== 'string') {
-    return 'anonymous';
-  }
-  return OPERATION_NAME.exec(query)?.[1] ?? 'anonymous';
+  // Codegen documents are `TypedDocumentString` instances (a String subclass),
+  // not primitives, so coerce before matching; otherwise every fixture lookup
+  // would be "anonymous".
+  const source =
+    typeof query === 'string'
+      ? query
+      : query === null || query === undefined
+        ? ''
+        : String(query);
+  return OPERATION_NAME.exec(source)?.[1] ?? 'anonymous';
 };
 
 // The real requestGraphQL resolves to a fresh JSON object per call; clone so a
