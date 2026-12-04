@@ -1,4 +1,4 @@
-# Visual regression harness (phase 2)
+# Visual regression harness (phase 3)
 
 Screenshot-based visual testing for the Terraso web client, built on Playwright with a
 standalone **gallery** page that mounts individual React stories. Phase 0 proved the spine
@@ -7,7 +7,8 @@ harness: API fixtures, preloaded stores, a router seam, shared readiness helpers
 project, story enumeration and a typed scenario pattern. Phase 2 adds the real catalogue:
 story map viewer/editor, landscape view/list, a data visualization and a landscape form,
 with interaction states in the editor and a browser-side map registry for stories that
-render `<Map>` internally.
+render `<Map>` internally. Phase 3 replaces the crude compare output with a standalone,
+iframe-friendly viewer and makes the compare command report-only by default.
 
 ```
 visual/
@@ -64,7 +65,8 @@ Supporting files outside this directory:
 | `tests/visual/visualization.spec.ts`    | Data visualization map layer (desktop + mobile)                    |
 | `tests/visual/landscape-form.spec.ts`   | Landscape profile form (desktop + mobile)                          |
 | `scripts/visual/build-map-fixtures.mjs` | Regenerates `visual/public/map/*` and the glyph PBF                |
-| `scripts/visual/compare.mjs`            | Compares two stores, emits `report/index.html`                     |
+| `scripts/visual/compare.mjs`            | Compares two stores, emits the standalone report                   |
+| `scripts/visual/report.mjs`             | Report HTML/CSS/JS template (inlined by `compare.mjs`)             |
 
 ## Commands
 
@@ -76,8 +78,9 @@ npm run visual:fixtures     # regenerate map fixtures (needs network only for gl
 VISUAL_RUN=1 npx playwright test --config playwright.visual.config.ts
 VISUAL_RUN=2 npx playwright test --config playwright.visual.config.ts
 
-# Compare two runs (exit 0 only when every screenshot is identical)
+# Compare two runs. Report-only by default; --fail-on-diff opts into exit 1.
 npm run visual:compare -- .screenshots/<key>-run1 .screenshots/<key>-run2
+npm run visual:compare -- .screenshots/<key>-run1 .screenshots/<key>-run2 --fail-on-diff
 ```
 
 `VISUAL_RUN` is optional; without it both runs land in the same store directory and
@@ -85,16 +88,16 @@ overwrite each other, which is fine for iteration but useless for comparison.
 
 ## Story catalogue (phase 2)
 
-| Story id                  | Spec                         | Screenshot ids (desktop)                                                                                                         | Shows                                                                                                                                                   |
-| ------------------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `story-map-viewer/Viewer` | `story-map-viewer.spec.ts`   | `story-map-viewer/viewer`, `story-map-viewer/chapter`                                                                            | Public `StoryMap` reader: title/subtitle/byline/outline over the map, then the image-media chapter after the outline link scrolls to it.               |
-| `story-map-editor/Editor` | `story-map-editor.spec.ts`   | `story-map-editor/default`, `chapter-selected`, `add-media`, `preview`, `long-content`, `no-chapters`                              | `StoryMapConfigContextProvider` + `StoryMapForm`: default editor, a selected chapter, the Add media dialog, preview mode, long header/copy, no chapters. |
-| `landscape-view/View`     | `landscape-view.spec.ts`     | `landscape-view/view`                                                                                                            | `LandscapeView` page: header, boundary map, About card, Members card, shared files/links.                                                               |
-| `landscape-list/List`     | `landscape-list.spec.ts`     | `landscape-list/list`, `landscape-list/directory`                                                                                | `LandscapeList` page: dashboard hero, clustered directory map, My Landscapes, then the directory table/cards.                                            |
-| `visualization/Visualization` | `visualization.spec.ts`   | `visualization/visualization`                                                                                                    | `Visualization` map with the marker layer built from a spreadsheet fixture.                                                                               |
-| `landscape-form/Form`     | `landscape-form.spec.ts`     | `landscape-form/form`                                                                                                            | The wide landscape profile form (area types, taxonomies, population, actions).                                                                          |
-| `spike/Map`               | `spike.spec.ts`              | `spike/Map`                                                                                                                       | Phase 0 map spike (kept as the `<MapReady>` proof).                                                                                                      |
-| `__smoke/Router`          | `smoke.spec.ts`              | `__smoke/Router`                                                                                                                  | Harness router smoke story.                                                                                                                              |
+| Story id                      | Spec                       | Screenshot ids (desktop)                                                                              | Shows                                                                                                                                                    |
+| ----------------------------- | -------------------------- | ----------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `story-map-viewer/Viewer`     | `story-map-viewer.spec.ts` | `story-map-viewer/viewer`, `story-map-viewer/chapter`                                                 | Public `StoryMap` reader: title/subtitle/byline/outline over the map, then the image-media chapter after the outline link scrolls to it.                 |
+| `story-map-editor/Editor`     | `story-map-editor.spec.ts` | `story-map-editor/default`, `chapter-selected`, `add-media`, `preview`, `long-content`, `no-chapters` | `StoryMapConfigContextProvider` + `StoryMapForm`: default editor, a selected chapter, the Add media dialog, preview mode, long header/copy, no chapters. |
+| `landscape-view/View`         | `landscape-view.spec.ts`   | `landscape-view/view`                                                                                 | `LandscapeView` page: header, boundary map, About card, Members card, shared files/links.                                                                |
+| `landscape-list/List`         | `landscape-list.spec.ts`   | `landscape-list/list`, `landscape-list/directory`                                                     | `LandscapeList` page: dashboard hero, clustered directory map, My Landscapes, then the directory table/cards.                                            |
+| `visualization/Visualization` | `visualization.spec.ts`    | `visualization/visualization`                                                                         | `Visualization` map with the marker layer built from a spreadsheet fixture.                                                                              |
+| `landscape-form/Form`         | `landscape-form.spec.ts`   | `landscape-form/form`                                                                                 | The wide landscape profile form (area types, taxonomies, population, actions).                                                                           |
+| `spike/Map`                   | `spike.spec.ts`            | `spike/Map`                                                                                           | Phase 0 map spike (kept as the `<MapReady>` proof).                                                                                                      |
+| `__smoke/Router`              | `smoke.spec.ts`            | `__smoke/Router`                                                                                      | Harness router smoke story.                                                                                                                              |
 
 Mobile runs the same five area specs (except the editor) with the same ids under
 `.screenshots/<key>/mobile/`; `story-map-editor.spec.ts` is excluded by the mobile project's
@@ -128,6 +131,90 @@ API fixtures during render, and the visualization/form stories are prop-free.
 `index.json` is written by `globalTeardown` from per-worker `index.<workerIndex>.json`
 fragments, so `fullyParallel` runs never race on a single file.
 
+## Compare report (phase 3)
+
+```bash
+node scripts/visual/compare.mjs <dirA> <dirB> [--out report] [--fail-on-diff]
+# same thing via npm
+npm run visual:compare -- .screenshots/<key>-run1 .screenshots/<key>-run2
+```
+
+`<dirA>` is the **before** store and `<dirB>` the **after** store. The command is
+report-only by default: it exits `0` even when screenshots differ. Pass `--fail-on-diff`
+to exit `1` when anything changed, was added or was removed. Usage errors still exit `2`.
+`--out` defaults to `report/`; the report directory must be outside both stores.
+
+### Classification
+
+Screenshots are compared per project (`desktop`, `mobile`) over the union of ids found in
+`index.json` **and** by walking the project directory for PNGs. That means a deleted PNG
+whose index entry is stale is still reported as `missing`, and an extra PNG that was never
+indexed is still reported as `new`.
+
+| Status      | Meaning                                                                |
+| ----------- | ---------------------------------------------------------------------- |
+| `identical` | Byte-identical, or decoded pixels are identical (metadata-only change) |
+| `changed`   | Both sides exist; bytes differ and `pixelmatch` found changed pixels   |
+| `new`       | Only the after store has the PNG                                       |
+| `missing`   | Only the before store has the PNG                                      |
+| `skipped`   | A story in `stories.json` with no screenshot in that project           |
+
+`skipped` is derived at **file-base level**: a story is covered if any screenshot id in
+the project shares its first path segment (`story-map-editor/Editor` is covered by
+`story-map-editor/default`). This intentionally has no false positives at the story-file
+level, but it cannot detect a single uncaptured export in a file that captured others.
+Mobile therefore lists `spike/Map` and `story-map-editor/Editor` as skipped, which matches
+the project `testIgnore` configuration. Skipped stories are shown as a quiet note and are
+not counted as identical/changed/new/missing.
+
+Byte hashes are compared first. Only on a hash mismatch does the command decode both PNGs
+and run `pixelmatch` with `threshold: 0.1`; the changed-pixel count and percentage are
+recorded. Diff images keep the existing pixelmatch logic. Size mismatches are `changed`
+with a reason and no diff image.
+
+### Fingerprint guard
+
+Both `run.json` files are read. If `node`, `playwright`, `platform` or any project viewport
+differs, the command prints a warning, marks the report header **"Runs are not directly
+comparable"**, and still renders. It also warns when one store has no `run.json`. This is a
+warning, not a gate; `--fail-on-diff` only looks at screenshot statuses.
+
+### Output layout
+
+```
+report/
+├── index.html                     # all CSS/JS inline, manifest inlined as JSON
+├── summary.json                   # counts, changed ids, labels/shas, warnings
+├── summary.md                     # short PR-comment summary
+└── images/
+    ├── before/<project>/<id>.png
+    ├── after/<project>/<id>.png
+    └── diff/<project>/<id>.png    # changed screenshots only
+```
+
+Before/after PNGs are **copied** into the report, so `report/` is standalone and can be
+opened from `file://` or deployed without `../.screenshots`. `report/` is gitignored.
+
+### Viewer
+
+- Header: before/after labels (short sha, `-dirty`/`-runN` preserved), totals as badges,
+  and the fingerprint warning when present.
+- Filters: All / Changed / New / Missing / Identical toggle chips plus an id text filter.
+  Each project section shows its own counts and a "showing X of Y" line while filtered.
+- One card per screenshot, grouped by project. Changed cards sort first, then new, missing,
+  and a quiet collapsed list of identical cards with small thumbnails.
+- View modes per card (global toolbar + per-card override): Side by side (default), Swipe
+  (range-controlled `clip-path` on the after image), Diff only (on a dark checkerboard),
+  and Onion (after opacity over before). Placeholders replace unavailable panes.
+- Deep links: `#<project>/<id>` scrolls to, expands and highlights the card. Selecting a
+  card updates the hash with `history.replaceState`.
+- Keyboard: `j`/`k` or arrows move between visible cards, `1`-`4` switch the global mode,
+  `f` toggles the Changed filter, `Enter` expands/collapses an identical card.
+- `?embed=1` hides the title/run labels, keeps the summary badges, and reduces padding for
+  an iframe in a GitHub comment. It works at 720px and 1280px with no horizontal scroll.
+- Accessibility: real `<button>` elements, `aria-pressed` toggles, labelled range inputs,
+  alt text on every image, visible focus rings, and reduced-motion handling.
+
 ## Adding a story
 
 A story is any named export in `visual/stories/*.story.tsx`; its id is
@@ -137,13 +224,13 @@ base starts with `__` (e.g. `__smoke.story.tsx`) are harness self-tests, not app
 ```tsx
 // visual/stories/example.story.tsx
 import { useState } from 'react';
+import { useVisualReady } from '../fixtures/ready';
+import { useStoryStore } from '../fixtures/scenario';
 
 import AppWrappers from 'terraso-web-client/layout/AppWrappers';
 import rules from 'terraso-web-client/permissions/rules';
-import theme from 'terraso-web-client/theme';
 
-import { useStoryStore } from '../fixtures/scenario';
-import { useVisualReady } from '../fixtures/ready';
+import theme from 'terraso-web-client/theme';
 
 const Example = (props: { scenario?: string }) => {
   const store = useStoryStore();
@@ -191,9 +278,16 @@ const SCENARIOS = defineScenarios<{ scenario?: string }>({
   default: {
     props: { scenario: 'default' },
     api: { StoryMapForm: { storyMap: { id: '1', title: 'Default' } } },
-    store: { storyMap: { /* preloaded slice */ } },
+    store: {
+      storyMap: {
+        /* preloaded slice */
+      },
+    },
   },
-  empty: { props: { scenario: 'empty' }, api: { StoryMapForm: { storyMap: null } } },
+  empty: {
+    props: { scenario: 'empty' },
+    api: { StoryMapForm: { storyMap: null } },
+  },
 });
 ```
 
@@ -243,11 +337,11 @@ clock (see "Determinism").
 
 `visual/fixtures/ready.tsx`:
 
-| Helper                             | Use                                                                                        |
-| ---------------------------------- | ------------------------------------------------------------------------------------------ |
-| `useVisualReady(ready = true)`     | After `ready`, waits `document.fonts.ready` + 2 rAFs, then sets `[data-visual-ready]`.     |
-| `<MapReady onReady={() => ...} />` | Rendered inside `<Map>`; waits for style/sources/tiles (20s cap) and calls `onReady`.      |
-| `useSelectorReady(selector)`       | Signals ready automatically when `selector(state)` is truthy (data-fetching pages).        |
+| Helper                             | Use                                                                                    |
+| ---------------------------------- | -------------------------------------------------------------------------------------- |
+| `useVisualReady(ready = true)`     | After `ready`, waits `document.fonts.ready` + 2 rAFs, then sets `[data-visual-ready]`. |
+| `<MapReady onReady={() => ...} />` | Rendered inside `<Map>`; waits for style/sources/tiles (20s cap) and calls `onReady`.  |
+| `useSelectorReady(selector)`       | Signals ready automatically when `selector(state)` is truthy (data-fetching pages).    |
 
 Compose the map pattern exactly as:
 
@@ -277,11 +371,11 @@ mapbox internals, statics and `instanceof` are untouched.
 
 `visual/fixtures/maps.ts` gives the Node side of the harness:
 
-| Helper                     | Use                                                                                                                                        |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `waitForMapsIdle(page)`    | Polls every registered map until `isStyleLoaded() && loaded() && areTilesLoaded() && !isMoving()` and every style source is loaded (20s cap). A second 100ms re-check prevents declaring ready before React effects add app sources. No-op when no map exists. |
-| `waitForLayoutStable(page)`| Samples document + element scroll positions for 4 unchanged frames (5s cap) so `scrollIntoView({ behavior: 'smooth' })` interaction states do not get captured mid-scroll. |
-| `settle(page)`             | `waitForLayoutStable` then `waitForMapsIdle`. `shot()` calls it before every capture.                                                       |
+| Helper                      | Use                                                                                                                                                                                                                                                            |
+| --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `waitForMapsIdle(page)`     | Polls every registered map until `isStyleLoaded() && loaded() && areTilesLoaded() && !isMoving()` and every style source is loaded (20s cap). A second 100ms re-check prevents declaring ready before React effects add app sources. No-op when no map exists. |
+| `waitForLayoutStable(page)` | Samples document + element scroll positions for 4 unchanged frames (5s cap) so `scrollIntoView({ behavior: 'smooth' })` interaction states do not get captured mid-scroll.                                                                                     |
+| `settle(page)`              | `waitForLayoutStable` then `waitForMapsIdle`. `shot()` calls it before every capture.                                                                                                                                                                          |
 
 The 20s timeout error prints each map's style/loaded/tiles/moving flags and per-source
 loaded state. `<MapReady>` stays for stories that can mount it (the spike), so both paths
@@ -329,10 +423,10 @@ desktop and mobile.
 
 `playwright.visual.config.ts` has two projects:
 
-| Project   | Browser/config            | Tests                                                                                                      |
-| --------- | ------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `desktop` | Chromium, 1440×900, DPR 1 | everything (`spike`, `__smoke`, all five areas, the editor, enumeration)                                   |
-| `mobile`  | `devices['Pixel 7']`      | all five areas + `__smoke`; `spike.spec.ts`/`editor.spec.ts`/`story-map-editor.spec.ts` ignored             |
+| Project   | Browser/config            | Tests                                                                                           |
+| --------- | ------------------------- | ----------------------------------------------------------------------------------------------- |
+| `desktop` | Chromium, 1440×900, DPR 1 | everything (`spike`, `__smoke`, all five areas, the editor, enumeration)                        |
+| `mobile`  | `devices['Pixel 7']`      | all five areas + `__smoke`; `spike.spec.ts`/`editor.spec.ts`/`story-map-editor.spec.ts` ignored |
 
 Mobile uses Chromium because Playwright ignores `isMobile` for Firefox. Both projects use
 the same swiftshader launch args. The enumeration test skips non-desktop projects
@@ -350,13 +444,13 @@ screenshots.
 
 `visual/fixtures/mapbox.ts` routes the whole browser context, before any page exists:
 
-| Pattern                        | Behaviour                                                                                                                                                        |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `**/*` (guard)                 | Anything whose origin is not `http://localhost:4173` is aborted and logged as `[visual] BLOCKED non-local request: <url>`. `data:`/`blob:`/`about:` are allowed. |
+| Pattern                        | Behaviour                                                                                                                                                                                        |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `**/*` (guard)                 | Anything whose origin is not `http://localhost:4173` is aborted and logged as `[visual] BLOCKED non-local request: <url>`. `data:`/`blob:`/`about:` are allowed.                                 |
 | `https://api.mapbox.com/**`    | `/styles/v1/...` is fulfilled with `visual/public/map/style.json`; the mapbox terrain DEM TileJSON (`/v4/mapbox.mapbox-terrain-dem-v1[.json]`) is fulfilled locally; everything else is aborted. |
-| `https://events.mapbox.com/**` | aborted.                                                                                                                                                         |
-| `**/map/glyphs/**`             | fulfilled with `visual/fixtures/map/glyphs-0-255.pbf` (`application/x-protobuf`).                                                                                |
-| `**/landscape/*.jpg`           | fulfilled from the repo's `public/landscape/` (the gallery's Vite root is `visual/`, so the app's public assets are not copied into `build-visual/`).             |
+| `https://events.mapbox.com/**` | aborted.                                                                                                                                                                                         |
+| `**/map/glyphs/**`             | fulfilled with `visual/fixtures/map/glyphs-0-255.pbf` (`application/x-protobuf`).                                                                                                                |
+| `**/landscape/*.jpg`           | fulfilled from the repo's `public/landscape/` (the gallery's Vite root is `visual/`, so the app's public assets are not copied into `build-visual/`).                                            |
 
 Playwright resolves routes last-registered-first, so the guard is registered first and the
 specific routes win. Tests assert `blockedRequests` is empty, so an accidental external
@@ -385,7 +479,7 @@ What makes it deterministic:
   relying on CSS (the determinism stylesheet cannot disable native smooth scroll)
 - `visual/gallery.tsx` injects an `!important` stylesheet at module load: no animations or
   transitions, transparent caret and `::selection`, hidden scrollbars, `color-scheme:
-  light`
+light`
 - `html`, `body`, `#root` fill the viewport with no body margin (`#root` min-height 100%)
 - fixture timestamps use `Date.now()` offsets (`daysAgo`), never dates that cross a
   relative-label boundary between runs
@@ -400,10 +494,10 @@ stalls mapbox's render loop; the spike never becomes ready and the test times ou
 | `land.geojson`                  | `world-atlas@3` `land-110m.json` (TopoJSON) converted with `topojson-client`, coordinates rounded to 4 decimals | Small, well-known, no runtime download. Regenerated by `npm run visual:fixtures`.                                                                                                                                                           |
 | `graticule-5/30.geojson`        | generated procedurally                                                                                          | Cheap geographic texture that makes map translations obvious in diffs without any tiles.                                                                                                                                                    |
 | `style.json`                    | hand-written, served from `visual/public/map/`                                                                  | Version 8, `/map/glyphs/{fontstack}/{range}.pbf`, zoom-interpolated 5° graticule opacity (0 at z3 → 0.35 at z6).                                                                                                                            |
-| `terrain.png`                   | generated by `npm run visual:fixtures` (pngjs)                                                                  | Flat 256×256 DEM tile for the terrain source that `Map` adds unless `disableElevation` is set. Flat at pitch 0, deterministic, never leaves localhost.                                                                                       |
+| `terrain.png`                   | generated by `npm run visual:fixtures` (pngjs)                                                                  | Flat 256×256 DEM tile for the terrain source that `Map` adds unless `disableElevation` is set. Flat at pitch 0, deterministic, never leaves localhost.                                                                                      |
 | `fixtures/map/glyphs-0-255.pbf` | `https://demotiles.maplibre.org/font/Noto%20Sans%20Regular/0-255.pbf` (76 KB)                                   | The documented `Open Sans Regular` path on demotiles 404s; `Noto Sans Regular` is served and is a real Latin range PBF, so symbol layers/text shaping are genuinely exercised. The style's `text-font` is `["Noto Sans Regular"]` to match. |
 | Fonts (UI)                      | `@fontsource/lato` 400 + 700, imported in `visual/gallery.tsx`                                                  | Lato ships no 500 weight, so 400/700 are the ones imported (the app CSS also asks for 500 — the browser synthesizes/falls back, deterministically).                                                                                         |
-| Fonts (icons)                   | none                                                                                                            | `grep -rn "material-icons\|Material Icons" src` finds no ligature usage; `@mui/icons-material` renders SVGs. The app's `index.html` loads Google's Material Icons, but the gallery deliberately does not.                                  |
+| Fonts (icons)                   | none                                                                                                            | `grep -rn "material-icons\|Material Icons" src` finds no ligature usage; `@mui/icons-material` renders SVGs. The app's `index.html` loads Google's Material Icons, but the gallery deliberately does not.                                   |
 
 Glyph PBFs are served through the Playwright fixture rather than Vite's `public/` because
 fontstack names contain spaces and commas, which makes a static path fragile.
@@ -464,7 +558,7 @@ fontstack names contain spaces and commas, which makes a static path fragile.
   serves the repo copy instead of duplicating binaries under `visual/public/`.
 - **`operationName()` coerces codegen documents.** GraphQL documents are
   `TypedDocumentString` instances (a `String` subclass), so the phase 1 `typeof ===
-  'string'` check classified every real operation as `anonymous` and fixtures never
+'string'` check classified every real operation as `anonymous` and fixtures never
   matched. `String(query)` fixes the lookup; the unit shape was previously untested because
   no phase 1 story performed API I/O.
 - **`visualization/Visualization` uses `VisualizationContext.Provider`, not the page-level
@@ -488,14 +582,45 @@ fontstack names contain spaces and commas, which makes a static path fragile.
   not expose the shipped types under `moduleResolution: bundler`, and the visualization
   story needs `aoa_to_sheet` for the test's spreadsheet fixture.
 
+### Phase 3 decisions
+
+- **Report is report-only by default.** `--fail-on-diff` is opt-in so a comparison can be
+  published from a PR without turning every pixel change into a failed job.
+- **The report copies its images instead of linking to `.screenshots`.** This makes the
+  directory deployable as a static artifact, including from `file://`; the cost is roughly
+  double the PNG bytes on disk. Diff images are still generated only for changed ids.
+- **The manifest is inlined into the HTML.** All CSS/JS is inline too, with no external
+  fonts, scripts or requests. `summary.json` is the machine-readable copy; the inlined
+  manifest is what the viewer uses so the page needs no fetch.
+- **Image dimensions are read from the PNG IHDR** and emitted as `width`/`height`
+  attributes. This reserves layout space before images decode and keeps deep-link scrolling
+  from racing image load.
+- **Swipe direction deviates from the literal spec snippet.** The after image is controlled
+  with `clip-path: inset(0 0 0 X%)` rather than `inset(0 X% 0 0)`, so **before stays on the
+  left and after on the right**; the literal form reveals the after image from the left and
+  reads backwards. The control still clips the after image and moves the handle with the
+  range value.
+- **Identical cards are collapsed but still addressable.** A quiet card can be expanded
+  via Compare or a deep link; keyboard navigation selects it without expanding so moving
+  through many identical screenshots stays quiet.
+- **Skipped detection is file-level.** It is deliberately conservative (see above); a
+  screenshot missing from a file that captured at least one other state is reported by the
+  normal per-id statuses, not as `skipped`.
+- **The header warning is a warning.** It does not change the exit code; `summary.json`
+  records `comparable` and `fingerprintDifferences` for downstream automation.
+
 ## Known gaps
 
 1. **API fixtures are hand-written**, not recorded/replayed from a backend. A recorder that
    serialises GraphQL operations into `visual/fixtures/data/` is still a possible phase 3.
 2. **Enumeration mounts each story with no props**, so a story that requires a prop or
    scenario to render must default safely.
-3. **The compare report is intentionally crude**; phase 3 replaces it.
-4. **`vite build` for the gallery emits one ~5 MB chunk** (the whole app graph). That is
+3. **The compare report eagerly copies every before/after PNG.** That is fine for the
+   current 23-screen catalogue (a few MB), but a much larger suite may want deduplication
+   or on-demand image loading.
+4. **Skipped detection is file-level**, so a story export added to an already-captured file
+   is not flagged until it gets a screenshot id.
+5. **`vite build` for the gallery emits one ~5 MB chunk** (the whole app graph). That is
    acceptable at this story count; chunking/reuse is deferred.
-5. **Map screenshots depend on the offline style fixture**, so they prove layout, layers,
+6. **Map screenshots depend on the offline style fixture**, so they prove layout, layers,
    labels, clusters and camera state, not satellite imagery.
