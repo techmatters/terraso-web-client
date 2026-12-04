@@ -98,7 +98,7 @@ const changeDetail = entry =>
 
 const summaryTable = summary => {
   const lines = [
-    '| Project | Identical | Changed | New | Missing |',
+    '| Project | Identical | Changed | New | Removed |',
     '| --- | ---: | ---: | ---: | ---: |',
   ];
   for (const [name, project] of Object.entries(summary.projects)) {
@@ -119,9 +119,7 @@ const skippedLine = summary => {
     .filter(([, project]) => project.skipped?.length)
     .map(
       ([name, project]) =>
-        `${name}: ${project.skipped
-          .map(id => `\`${id}\``)
-          .join(', ')}`
+        `${name}: ${project.skipped.map(id => `\`${id}\``).join(', ')}`
     );
   return skipped.length ? `Skipped stories: ${skipped.join('; ')}.` : null;
 };
@@ -152,7 +150,7 @@ const commentMarkdown = (summary, options) => {
     MARKER,
     `## Visual diff: ${before} \u2192 ${summary.after.label}`,
     '',
-    `**${summary.totals.changed} changed** \u00b7 ${summary.totals.new} new \u00b7 ${summary.totals.missing} missing \u00b7 ${summary.totals.identical} identical \u00b7 ${summary.totalScreenshots} screenshots`,
+    `**${summary.totals.changed} changed** \u00b7 ${summary.totals.new} new \u00b7 ${summary.totals.missing} removed \u00b7 ${summary.totals.identical} identical \u00b7 ${summary.totalScreenshots} screenshots`,
     '',
   ];
 
@@ -206,10 +204,7 @@ const commentMarkdown = (summary, options) => {
     )}/images/after/${encodePath(changed.project)}/${encodePath(
       changed.id
     )}.png`;
-    lines.push(
-      `![${changed.project}/${changed.id}](${imageUrl})`,
-      ''
-    );
+    lines.push(`![${changed.project}/${changed.id}](${imageUrl})`, '');
   }
 
   lines.push(

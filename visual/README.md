@@ -1,4 +1,4 @@
-# Visual regression harness (phase 4)
+# Visual regression harness (phase 5)
 
 Screenshot-based visual testing for the Terraso web client, built on Playwright with a
 standalone **gallery** page that mounts individual React stories. Phase 0 proved the spine
@@ -10,7 +10,12 @@ with interaction states in the editor and a browser-side map registry for storie
 render `<Map>` internally. Phase 3 replaces the crude compare output with a standalone,
 iframe-friendly viewer and makes the compare command report-only by default. Phase 4 adds
 the pull request workflow: a cached merge-base baseline, a Cloudflare Pages preview of the
-report, and an upserted summary comment.
+report, and an upserted summary comment. Phase 5 rebuilds the viewer around a responsive
+light/dark layout, a hierarchical screenshot tree, per-card modes, collapsible status
+sections and an on-image slider, and moves the story maps to a low-zoom globe so the visual
+samples show the curvature of the earth and broad land boundaries.
+
+Current catalogue: **21 screenshots** for 7 stories (desktop 14, mobile 7).
 
 ```
 visual/
@@ -37,12 +42,12 @@ visual/
 ├── stories/
 │   ├── story-map-viewer.story.tsx   # `story-map-viewer/Viewer`
 │   ├── story-map-editor.story.tsx   # `story-map-editor/Editor` (3 scenarios)
+│   ├── story-map-globe.ts           # shared low-zoom globe positions/bounds
 │   ├── landscape-view.story.tsx     # `landscape-view/View`
 │   ├── landscape-list.story.tsx     # `landscape-list/List`
 │   ├── visualization.story.tsx      # `visualization/Visualization`
 │   ├── landscape-form.story.tsx     # `landscape-form/Form`
-│   ├── spike.story.tsx        # `spike/Map` (desktop only)
-│   └── __smoke.story.tsx      # `__smoke/Router` (desktop + mobile)
+│   └── spike.story.tsx              # `spike/Map` (desktop only)
 ├── types/xlsx.d.ts            # local `xlsx` module shim (exports resolution)
 ├── store.ts                   # store key, directory layout, run manifest
 ├── shot.ts                    # shot(page, id) -> PNG + index entry
@@ -58,7 +63,6 @@ Supporting files outside this directory:
 | `.env.visual`                           | `REACT_APP_MAPBOX_ACCESS_TOKEN=pk.visual-test-dummy`               |
 | `playwright.visual.config.ts`           | Desktop + mobile projects, viewport, swiftshader args, web server  |
 | `tests/visual/spike.spec.ts`            | Phase 0 map spike screenshot                                       |
-| `tests/visual/smoke.spec.ts`            | Router smoke screenshot (desktop + mobile)                         |
 | `tests/visual/stories.spec.ts`          | Mounts every registered story, writes `stories.json`               |
 | `tests/visual/story-map-viewer.spec.ts` | Story map viewer screenshot (desktop + mobile)                     |
 | `tests/visual/story-map-editor.spec.ts` | Editor scenarios + interaction states (desktop only)               |
@@ -109,12 +113,16 @@ overwrite each other, which is fine for iteration but useless for comparison.
 | `visualization/Visualization` | `visualization.spec.ts`    | `visualization/visualization`                                                                         | `Visualization` map with the marker layer built from a spreadsheet fixture.                                                                              |
 | `landscape-form/Form`         | `landscape-form.spec.ts`   | `landscape-form/form`                                                                                 | The wide landscape profile form (area types, taxonomies, population, actions).                                                                           |
 | `spike/Map`                   | `spike.spec.ts`            | `spike/Map`                                                                                           | Phase 0 map spike (kept as the `<MapReady>` proof).                                                                                                      |
-| `__smoke/Router`              | `smoke.spec.ts`            | `__smoke/Router`                                                                                      | Harness router smoke story.                                                                                                                              |
 
 Mobile runs the same five area specs (except the editor) with the same ids under
 `.screenshots/<key>/mobile/`; `story-map-editor.spec.ts` is excluded by the mobile project's
 `testIgnore`. `landscape-list` has a second capture because the 400px map pushes the
 directory below the fold at 1440×900 (and much further down on mobile).
+
+The viewer and editor stories opt into `projection: 'globe'` with the shared low-zoom
+positions in `visual/stories/story-map-globe.ts`; `spike/Map` stays mercator because its
+purpose is the regional glyph/layer proof, and the landscape view/list maps stay local to
+the landscape boundary.
 
 `stories.spec.ts` mounts every story once with no props. Every story therefore defaults to a
 valid state: the editor falls back to `scenario: 'default'`, the page stories install their
@@ -160,16 +168,20 @@ to exit `1` when anything changed, was added or was removed. Usage errors still 
 
 Screenshots are compared per project (`desktop`, `mobile`) over the union of ids found in
 `index.json` **and** by walking the project directory for PNGs. That means a deleted PNG
-whose index entry is stale is still reported as `missing`, and an extra PNG that was never
-indexed is still reported as `new`.
+whose index entry is stale is still reported as **Removed**, and an extra PNG that was never
+indexed is still reported as **New**.
 
 | Status      | Meaning                                                                |
 | ----------- | ---------------------------------------------------------------------- |
 | `identical` | Byte-identical, or decoded pixels are identical (metadata-only change) |
 | `changed`   | Both sides exist; bytes differ and `pixelmatch` found changed pixels   |
 | `new`       | Only the after store has the PNG                                       |
-| `missing`   | Only the before store has the PNG                                      |
+| `missing`   | **Removed**: only the before store has the PNG                         |
 | `skipped`   | A story in `stories.json` with no screenshot in that project           |
+
+`missing` remains the JSON key in `summary.json` and `index.json`/`manifest` entries for
+machine stability; every human-facing surface (report chip, badge, section heading,
+`summary.md`, `ci-summary.mjs` and the CLI log) calls it **Removed**.
 
 `skipped` is derived at **file-base level**: a story is covered if any screenshot id in
 the project shares its first path segment (`story-map-editor/Editor` is covered by
@@ -177,7 +189,7 @@ the project shares its first path segment (`story-map-editor/Editor` is covered 
 level, but it cannot detect a single uncaptured export in a file that captured others.
 Mobile therefore lists `spike/Map` and `story-map-editor/Editor` as skipped, which matches
 the project `testIgnore` configuration. Skipped stories are shown as a quiet note and are
-not counted as identical/changed/new/missing.
+not counted as identical/changed/new/removed.
 
 Byte hashes are compared first. Only on a hash mismatch does the command decode both PNGs
 and run `pixelmatch` with `threshold: 0.1`; the changed-pixel count and percentage are
@@ -210,25 +222,55 @@ opened from `file://` or deployed without `../.screenshots`. `report/` is gitign
 
 ### Viewer
 
-- Header: before/after labels (short sha, `-dirty`/`-runN` preserved), totals as badges,
-  and the fingerprint warning when present.
-- Filters: All / Changed / New / Missing / Identical toggle chips plus an id text filter.
-  Each project section shows its own counts and a "showing X of Y" line while filtered.
-- One card per screenshot, grouped by project. Changed cards sort first, then new, missing,
-  and a quiet collapsed list of identical cards with small thumbnails.
-- View modes per card (global toolbar + per-card override): Side by side (default), Swipe
-  (range-controlled `clip-path` on the after image), Diff only (on a dark checkerboard),
-  and Onion (after opacity over before). Placeholders replace unavailable panes.
-- Deep links: `#<project>/<id>` scrolls to, expands and highlights the card. Selecting a
-  card updates the hash with `history.replaceState`.
-- Keyboard: `j`/`k` or arrows move between visible cards, `1`-`4` switch the global mode,
-  `f` toggles the Changed filter, `Enter` expands/collapses an identical card.
-- `?embed=1` hides the title/run labels, keeps the summary badges, and reduces padding for
-  the standalone `embed.html` wrapper. GitHub comments cannot inline iframes, so the PR
-  comment links to `embed.html` instead. It works at 720px and 1280px with no horizontal
-  scroll.
-- Accessibility: real `<button>` elements, `aria-pressed` toggles, labelled range inputs,
-  alt text on every image, visible focus rings, and reduced-motion handling.
+The viewer is one self-contained page. It has no build step beyond `compare.mjs` and no
+network access: CSS, JS, the manifest and every image are inlined or copied locally.
+
+- **Light/dark.** `color-scheme: light dark` plus CSS custom properties. A
+  `prefers-color-scheme: light` block overrides the palette; there is no manual toggle.
+  Card borders, section headers, badges, the tree, checkerboards and focus rings all use
+  the same variables, so both themes stay readable.
+- **Header.** Before/after labels (short sha, `-dirty`/`-runN` preserved), totals as
+  badges, and the fingerprint warning when present.
+- **Filters.** All / Changed / New / Removed / Identical chips plus an id text filter. The
+  chips keep global counts; sections and the tree hide when nothing matches.
+- **Status sections.** Changed, Identical, New and Removed are separate collapsible
+  sections. Changed and Removed start expanded; Identical and New start collapsed. Each
+  heading is a real button with a chevron, `aria-expanded`, `aria-controls` and the section
+  count, and works with click, Enter and Space. Collapse state survives filtering.
+- **Cards.** One card per screenshot, sorted by project then id inside its status section.
+  Clicking a card header or body selects it (visible outline). `j`/`k` and the arrow keys
+  move selection between visible cards and scroll the selected card into view. `1`-`4`
+  change the mode of the selected card only.
+- **Per-card modes.** `Side-by-side` (default), `Slider`, `Pixel Diff` and `Fade`. The mode
+  buttons live in each card header; the active button is `aria-pressed`.
+- **Slider.** A vertical divider and circular drag handle sit on top of the image. Pointer
+  capture (`pointerdown`/`pointermove`/`pointerup`, including touch) moves the split
+  between 0% and 100%; the before image is clipped on the left and the after image on the
+  right. The handle is a focusable `role="slider"` (arrow keys, Home/End) and only accepts
+  drags while the card is in Slider mode. There is no `<input type="range">`.
+- **Fade.** The after image is an opacity overlay on the before image; a small pill shows
+  the current percentage.
+- **`h`/`l`.** When the selected card is in Slider or Fade mode, `h` decreases and `l`
+  increases the split/opacity by 5 percentage points (clamped 0-100). The clip-path,
+  opacity and handle position update immediately. Keys are ignored while the search input
+  has focus.
+- **Tree sidebar.** Projects (`desktop`, `mobile`) contain story-file groups, which contain
+  state links (`landscape-list/directory`). It is text-only (no thumbnails); project and
+  group levels are `<details>` elements. Links jump to `#<project>/<id>` and the active
+  state is highlighted. The tree follows the active filter and search: empty states,
+  groups and projects are hidden.
+- **Responsive layout.** At 1000px and wider the tree is a sticky left column. Below 1000px
+  it collapses behind a **Contents** button (still present with `?embed=1`) and opens above
+  the sections; the page has no horizontal scroll at 720px.
+- **Deep links.** `#<project>/<id>` expands the status section and the card's scope,
+  scrolls to it and pulses the outline. Selecting a card updates the hash with
+  `history.replaceState`.
+- **Embed.** `?embed=1` hides the title/run labels, keeps the summary badges and the
+  Contents button, and reduces padding for the standalone `embed.html` wrapper. GitHub
+  comments cannot inline iframes, so the PR comment links to `embed.html` instead.
+- **Accessibility.** Real buttons and section toggles, `aria-pressed` mode buttons, a
+  labelled slider role, alt text on every image, visible focus rings, and reduced-motion
+  handling.
 
 ## CI workflow (phase 4)
 
@@ -336,7 +378,7 @@ correct equivalent.
 
 The comment contains:
 
-- the summary table (identical/changed/new/missing per project and total), skipped stories,
+- the summary table (identical/changed/new/removed per project and total), skipped stories,
   and a collapsible list of changed screenshot ids with pixel counts and percentages;
 - a link to the hosted report, a link labelled **Open embedded preview**, and the workflow
   run;
@@ -358,8 +400,7 @@ PRs are skipped entirely because their `GITHUB_TOKEN` is read-only.
 ## Adding a story
 
 A story is any named export in `visual/stories/*.story.tsx`; its id is
-`<file-base>/<ExportName>` (`visual/stories/spike.story.tsx` → `spike/Map`). Files whose
-base starts with `__` (e.g. `__smoke.story.tsx`) are harness self-tests, not app stories.
+`<file-base>/<ExportName>` (`visual/stories/spike.story.tsx` → `spike/Map`).
 
 ```tsx
 // visual/stories/example.story.tsx
@@ -555,9 +596,9 @@ const memoryRouter = (children: ReactNode) => (
 <AppWrappers ... router={memoryRouter}>{children}</AppWrappers>;
 ```
 
-`__smoke/Router` renders a `useLocation()` probe through `AppWrappers` with a memory
-router and asserts the path on screen; `tests/visual/smoke.spec.ts` screenshots it on
-desktop and mobile.
+The `router` prop remains available for stories that need a specific location; the old
+`__smoke/Router` self-test story was removed in phase 5, so the screenshot catalogue now
+contains only app stories.
 
 ## Projects
 
@@ -565,8 +606,8 @@ desktop and mobile.
 
 | Project   | Browser/config            | Tests                                                                                           |
 | --------- | ------------------------- | ----------------------------------------------------------------------------------------------- |
-| `desktop` | Chromium, 1440×900, DPR 1 | everything (`spike`, `__smoke`, all five areas, the editor, enumeration)                        |
-| `mobile`  | `devices['Pixel 7']`      | all five areas + `__smoke`; `spike.spec.ts`/`editor.spec.ts`/`story-map-editor.spec.ts` ignored |
+| `desktop` | Chromium, 1440×900, DPR 1 | everything (`spike`, all five areas, the editor, enumeration)                                     |
+| `mobile`  | `devices['Pixel 7']`      | all five areas; `spike.spec.ts`/`editor.spec.ts`/`story-map-editor.spec.ts` ignored               |
 
 Mobile uses Chromium because Playwright ignores `isMobile` for Firefox. Both projects use
 the same swiftshader launch args. The enumeration test skips non-desktop projects
@@ -598,9 +639,10 @@ request fails the test _and_ prints the URL.
 
 ## Determinism
 
-Verified: two phase 2 runs of the same tree produce byte-identical PNGs
-(`visual:compare` → `0 changed`) across all 23 screenshots (15 desktop + 8 mobile),
-including maps, clusters, glyph labels, images and the editor interaction states.
+Verified: two phase 5 runs of the same tree produce byte-identical PNGs
+(`visual:compare` → `0 changed`) across all 21 screenshots (14 desktop + 7 mobile),
+including maps, clusters, glyph labels, the low-zoom globe and the editor interaction
+states.
 
 What makes it deterministic:
 
@@ -674,9 +716,9 @@ fontstack names contain spaces and commas, which makes a static path fragile.
 - **The API seam is browser-side and has no Playwright imports**, so stories and specs can
   both call `setApiFixtures`/`clearApiFixtures`; the gallery clears fixtures on every mount
   to prevent leakage across stories in one page.
-- **`__smoke/Router` is intentionally tiny** and stays in the suite: it screenshots the
-  memory-router path on both projects, which proves the routing seam without any real
-  area story.
+- **No harness self-test story is in the catalogue.** The phase 1 `__smoke/Router` story
+  and `tests/visual/smoke.spec.ts` were removed in phase 5; the routing seam remains but
+  the catalogue is app stories only.
 
 ### Phase 2 decisions
 
@@ -735,14 +777,13 @@ fontstack names contain spaces and commas, which makes a static path fragile.
 - **Image dimensions are read from the PNG IHDR** and emitted as `width`/`height`
   attributes. This reserves layout space before images decode and keeps deep-link scrolling
   from racing image load.
-- **Swipe direction deviates from the literal spec snippet.** The after image is controlled
-  with `clip-path: inset(0 0 0 X%)` rather than `inset(0 X% 0 0)`, so **before stays on the
-  left and after on the right**; the literal form reveals the after image from the left and
-  reads backwards. The control still clips the after image and moves the handle with the
-  range value.
-- **Identical cards are collapsed but still addressable.** A quiet card can be expanded
-  via Compare or a deep link; keyboard navigation selects it without expanding so moving
-  through many identical screenshots stays quiet.
+- **The slider keeps before on the left and after on the right.** Both images get a
+  `clip-path` at the divider: before is clipped on its right edge and after on its left.
+  This preserves the original reading direction while the handle moves from 0% to 100%.
+- **Status sections collapse instead of collapsing individual identical cards.** Identical
+  cards are ordinary cards now; the Identical section starts collapsed, so a clean run is
+  still quiet but the card remains fully addressable when the section is opened. Changed
+  and Removed start expanded because they are the review targets.
 - **Skipped detection is file-level.** It is deliberately conservative (see above); a
   screenshot missing from a file that captured at least one other state is reported by the
   normal per-id statuses, not as `skipped`.
@@ -783,6 +824,44 @@ fontstack names contain spaces and commas, which makes a static path fragile.
   full-viewport iframe, so the comment can link to a GitHub-friendly page; GitHub strips
   inline iframes from comments.
 
+### Phase 5 decisions
+
+- **Light/dark is automatic, not a toggle.** `color-scheme: light dark` plus one
+  `prefers-color-scheme: light` variable block keeps the report self-contained and avoids
+  persisting a theme choice. Every component uses the variables rather than hard-coded
+  dark colors.
+- **The viewer is organised by status, not by project.** Status sections are the review
+  unit (Changed/Removed expanded, Identical/New collapsed). Each card carries a project
+  badge, and the tree supplies the project → story-file → state hierarchy, so the old
+  per-project "showing X of Y" headers were removed.
+- **`missing` stays the JSON key.** The user-facing label is **Removed** in the report,
+  `summary.md`, `ci-summary.mjs`, the CLI and this README. Renaming the JSON key would
+  break caches and downstream consumers for a cosmetic change.
+- **Section collapse state is DOM-only.** Filtering only toggles `hidden` on cards and
+  sections; it never re-renders the section HTML, so a collapsed section stays collapsed
+  while the filter changes. Deep links and tree links explicitly expand the target section.
+- **The tree is text-only and `<details>`-based.** Projects and groups collapse natively;
+  state links are anchors with `data-tree-key`. The tree is filtered from the same
+  `filterVisible` flag the cards use, so it cannot drift from the content.
+- **The slider is a real `role="slider"` on the handle, not a range input.** Pointer
+  capture on the frame makes touch and mouse behave the same; keyboard focus lives on the
+  circular handle. The handle only reacts in Slider mode, and the stage is `display: none`
+  in the other modes.
+- **`h`/`l` are relative adjustments, not absolute values.** They move the selected card's
+  split/opacity by 5 percentage points and clamp; the handle's arrow keys/Home/End provide
+  the accessible alternative. Both update the same per-card `data-split`/`data-fade`
+  state, so switching modes preserves the adjustment.
+- **The tree collapses behind a Contents button below 1000px.** A button (not an overlay)
+  keeps the 720px embedded layout free of horizontal scroll, and the button stays in the
+  toolbar when `?embed=1` hides the page title.
+- **The story-map visual fixtures use a globe at a low zoom.** `story-map-globe.ts` owns
+  three shared positions (title, Americas, Africa/Europe) with broad bounds; the viewer and
+  editor override `createTestStoryMapConfig()` with `projection: 'globe'` instead of
+  touching `src/tests/data/storyMap.ts`. The wide bounds stop `fitBounds` from cropping the
+  curvature back to a continental view. `spike/Map` stays mercator because its purpose is
+  the regional glyph/layer proof; the landscape view/list maps also stay local because they
+  show a specific landscape boundary.
+
 ## Known gaps
 
 1. **API fixtures are hand-written**, not recorded/replayed from a backend. A recorder that
@@ -790,7 +869,7 @@ fontstack names contain spaces and commas, which makes a static path fragile.
 2. **Enumeration mounts each story with no props**, so a story that requires a prop or
    scenario to render must default safely.
 3. **The compare report eagerly copies every before/after PNG.** That is fine for the
-   current 23-screen catalogue (a few MB), but a much larger suite may want deduplication
+   current 21-screen catalogue (a few MB), but a much larger suite may want deduplication
    or on-demand image loading.
 4. **Skipped detection is file-level**, so a story export added to an already-captured file
    is not flagged until it gets a screenshot id.

@@ -34,6 +34,14 @@ const USAGE =
 
 const STATUS_KEYS = ['identical', 'changed', 'new', 'missing'];
 
+// `missing` stays the machine-readable key; the report and CLI call it Removed.
+const STATUS_LABELS = {
+  identical: 'Identical',
+  changed: 'Changed',
+  new: 'New',
+  missing: 'Removed',
+};
+
 const sha256 = buffer => createHash('sha256').update(buffer).digest('hex');
 
 const toPosix = value => value.split(path.sep).join('/');
@@ -633,7 +641,7 @@ const summaryMarkdown = summary => {
   const lines = [
     `# Visual diff: ${summary.before.label} \u2192 ${summary.after.label}`,
     '',
-    `**${summary.totals.changed} changed** \u00b7 ${summary.totals.new} new \u00b7 ${summary.totals.missing} missing \u00b7 ${summary.totals.identical} identical`,
+    `**${summary.totals.changed} changed** \u00b7 ${summary.totals.new} new \u00b7 ${summary.totals.missing} removed \u00b7 ${summary.totals.identical} identical`,
     '',
   ];
 
@@ -647,7 +655,7 @@ const summaryMarkdown = summary => {
   }
 
   lines.push(
-    '| Project | Identical | Changed | New | Missing |',
+    '| Project | Identical | Changed | New | Removed |',
     '| --- | ---: | ---: | ---: | ---: |'
   );
   for (const [name, project] of Object.entries(summary.projects)) {
@@ -702,16 +710,16 @@ const main = async () => {
     );
   }
   for (const project of result.projects) {
-    const counts = STATUS_KEYS.map(key => `${project.counts[key]} ${key}`).join(
-      ', '
-    );
+    const counts = STATUS_KEYS.map(
+      key => `${project.counts[key]} ${STATUS_LABELS[key].toLowerCase()}`
+    ).join(', ');
     const skipped = project.skipped.length
       ? `, ${project.skipped.length} skipped`
       : '';
     console.log(`[visual:compare] ${project.name}: ${counts}${skipped}`);
   }
   console.log(
-    `[visual:compare] ${result.totalScreenshots} screenshot(s): ${result.totals.changed} changed, ${result.totals.new} new, ${result.totals.missing} missing, ${result.totals.identical} identical`
+    `[visual:compare] ${result.totalScreenshots} screenshot(s): ${result.totals.changed} changed, ${result.totals.new} new, ${result.totals.missing} removed, ${result.totals.identical} identical`
   );
   console.log(
     `[visual:compare] report: ${path.join(result.reportDir, 'index.html')}`

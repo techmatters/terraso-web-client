@@ -22,7 +22,11 @@
 
 import { useVisualReady } from '../fixtures/ready';
 import { useStoryStore } from '../fixtures/scenario';
-import { LngLat } from 'mapbox-gl';
+import {
+  GLOBE_AFRICA_LOCATION,
+  GLOBE_ANDES_LOCATION,
+  GLOBE_TITLE_LOCATION,
+} from './story-map-globe';
 import { Descendant } from 'slate';
 import { createTestStoryMapConfig } from 'terraso-web-client/tests/data/storyMap';
 
@@ -31,8 +35,6 @@ import rules from 'terraso-web-client/permissions/rules';
 import StoryMap from 'terraso-web-client/storyMap/components/StoryMap';
 import {
   ChapterConfig,
-  MapBounds,
-  MapPosition,
   StoryMapConfig,
 } from 'terraso-web-client/storyMap/storyMapTypes';
 
@@ -45,18 +47,6 @@ const text = (value: string): Descendant[] => [
   } as Descendant,
 ];
 
-const position = (
-  center: [number, number],
-  zoom: number,
-  bounds: MapBounds
-): MapPosition => ({
-  center: new LngLat(...center),
-  zoom,
-  pitch: 0,
-  bearing: 0,
-  bounds,
-});
-
 const CHAPTERS = [
   {
     id: 'chapter-andes',
@@ -67,7 +57,7 @@ const CHAPTERS = [
     alignment: 'left',
     mediaItems: [],
     mediaPresentation: 'carousel',
-    location: position([-79.2, -2.1], 7, [-80.2, -3.1, -78.2, -1.1]),
+    location: GLOBE_ANDES_LOCATION,
   },
   {
     id: 'chapter-city',
@@ -86,7 +76,7 @@ const CHAPTERS = [
       },
     ],
     mediaPresentation: 'carousel',
-    location: position([-78.5, -0.2], 10, [-78.9, -0.5, -78.1, 0.1]),
+    location: GLOBE_AFRICA_LOCATION,
   },
   {
     id: 'chapter-close',
@@ -103,13 +93,14 @@ const CHAPTERS = [
 // Module-scoped so the map camera and chapter props keep their identity.
 const CONFIG: StoryMapConfig = {
   ...createTestStoryMapConfig(),
+  projection: 'globe',
   style: '/map/style.json',
   themeId: 'theme-2',
   title: 'Stories from the Andes',
   subtitle: 'A visual regression story map',
   byline: 'By the Terraso team',
   titleTransition: {
-    location: position([-79.4, -1.6], 6, [-81, -3.5, -77.5, 0]),
+    location: GLOBE_TITLE_LOCATION,
   },
   chapters: CHAPTERS,
 };

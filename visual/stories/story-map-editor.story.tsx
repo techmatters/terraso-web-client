@@ -21,7 +21,11 @@
 
 import { useVisualReady } from '../fixtures/ready';
 import { defineScenarios, useStoryStore } from '../fixtures/scenario';
-import { LngLat } from 'mapbox-gl';
+import {
+  GLOBE_AFRICA_LOCATION,
+  GLOBE_ANDES_LOCATION,
+  GLOBE_TITLE_LOCATION,
+} from './story-map-globe';
 import { Descendant } from 'slate';
 import {
   createTestStoryMap,
@@ -34,8 +38,6 @@ import StoryMapForm from 'terraso-web-client/storyMap/components/StoryMapForm/in
 import { StoryMapConfigContextProvider } from 'terraso-web-client/storyMap/components/StoryMapForm/storyMapConfigContext';
 import {
   ChapterConfig,
-  MapBounds,
-  MapPosition,
   StoryMapConfig,
 } from 'terraso-web-client/storyMap/storyMapTypes';
 
@@ -48,19 +50,7 @@ const text = (value: string): Descendant[] => [
   } as Descendant,
 ];
 
-const position = (
-  center: [number, number],
-  zoom: number,
-  bounds: MapBounds
-): MapPosition => ({
-  center: new LngLat(...center),
-  zoom,
-  pitch: 0,
-  bearing: 0,
-  bounds,
-});
-
-const TITLE_LOCATION = position([-79.4, -1.6], 6, [-81, -3.5, -77.5, 0]);
+const TITLE_LOCATION = GLOBE_TITLE_LOCATION;
 
 type ChapterOverrides = Partial<Omit<ChapterConfig, 'description'>> & {
   description?: Descendant[];
@@ -85,7 +75,7 @@ const DEFAULT_CHAPTERS: ChapterConfig[] = [
       'A short chapter description that shows the rich text editor in the chapter form.'
     ),
     alignment: 'left',
-    location: position([-79.3, -2.0], 7, [-80.2, -3, -78.4, -1]),
+    location: GLOBE_ANDES_LOCATION,
   }),
   chapter({
     id: 'chapter-two',
@@ -103,7 +93,7 @@ const DEFAULT_CHAPTERS: ChapterConfig[] = [
         altText: 'An aerial view of an urban landscape',
       },
     ],
-    location: position([-78.6, -0.4], 9, [-79, -0.8, -78.2, 0]),
+    location: GLOBE_AFRICA_LOCATION,
   }),
   chapter({
     id: 'chapter-three',
@@ -135,6 +125,7 @@ const makeConfig = (
   chapters: ChapterConfig[]
 ): StoryMapConfig => ({
   ...createTestStoryMapConfig(),
+  projection: 'globe',
   style: '/map/style.json',
   themeId: 'theme-2',
   title,
