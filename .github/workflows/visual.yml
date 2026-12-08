@@ -15,14 +15,19 @@ name: visual
 #   never gate the PR.
 # - Deploy and comment only run for same-repository PRs. Fork PRs still run the
 #   suite and upload the artifact.
-# - Closing or merging a PR deletes every Pages deployment for its
-#   `pr-<number>` branch, so per-commit preview URLs do not accumulate.
+# - Each PR gets a Workers Preview (`wrangler preview --name pr-<number>`): a
+#   stable Preview URL for the latest deploy plus an immutable Deployment URL
+#   for the commit. Closing or merging the PR deletes that Preview.
 #
 # Required repository secrets (for deployment):
-#   CLOUDFLARE_API_TOKEN   - Cloudflare API token with "Cloudflare Pages: Edit"
-#   CLOUDFLARE_ACCOUNT_ID  - the Cloudflare account id that owns the Pages project
-# Optional repository variable:
-#   CLOUDFLARE_PAGES_PROJECT - Pages project name (default: terraso-visual-report)
+#   CLOUDFLARE_API_TOKEN   - account-owned API token with the Workers "Editor"
+#                            role scoped to the individual `terraso-visual-report`
+#                            Worker (Workers > Individual Workers > Editor)
+#   CLOUDFLARE_ACCOUNT_ID  - the Cloudflare account id that owns the Worker
+#
+# The Worker must exist before the first Preview deploy: a per-Worker token
+# cannot create Workers. Bootstrap it once with `wrangler deploy` using an
+# admin/product-scoped token or the dashboard; see visual/README.md.
 #
 # The workflow deliberately does not use `pull_request_target`: fork PRs never
 # receive secrets, and the deploy/comment steps are skipped for them.
@@ -62,7 +67,6 @@ jobs:
       # Playwright suite (which runs PR code) never sees them. Secrets are empty
       # for fork pull requests, so the deploy step skips cleanly.
       HAS_CLOUDFLARE_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
-      PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'terraso-visual-report' }}
       WRANGLER_VERSION: '4.171.0'
 
     steps:
@@ -217,13 +221,12 @@ jobs:
           path: ${{ steps.stores.outputs.head_store }}
           key: visual-screenshots-${{ steps.stores.outputs.head_sha }}
 
-      # Cloudflare Pages branch deploy. `--branch pr-<number>` gives a stable
-      # alias at https://pr-<number>.<project>.pages.dev. This is deliberately
-      # not Workers static assets: `wrangler versions upload --preview-alias`
-      # cannot create a Worker on first use (only `wrangler deploy` can), and a
-      # bootstrap production deploy would publish PR content at the production
-      # URL. Pages creates the project on first use and deploys a preview.
-      - name: Deploy report to Cloudflare Pages
+      # Workers Preview per pull request. `wrangler preview --name pr-<n>`
+      # creates or updates a Preview under the `terraso-visual-report` Worker:
+      # a stable Preview URL (latest deploy) and an immutable Deployment URL for
+      # this commit. The Worker itself must exist already; per-Worker API tokens
+      # cannot create Workers (see visual/README.md for the one-time bootstrap).
+      - name: Deploy report to Cloudflare Workers Preview
         id: deploy
         if: github.event_name == 'pull_request' && steps.compare.outcome == 'success' && github.event.pull_request.head.repo.full_name == github.repository && env.HAS_CLOUDFLARE_TOKEN == 'true'
         continue-on-error: true
@@ -236,46 +239,42 @@ jobs:
         run: |
           set -euo pipefail
           wrangler=(npx --yes "wrangler@${WRANGLER_VERSION}")
-          log="$RUNNER_TEMP/wrangler-pages.log"
-          branch="pr-${PR_NUMBER}"
+          preview="pr-${PR_NUMBER}"
+          log="$RUNNER_TEMP/wrangler-preview.json"
 
-          # The project must exist before a direct upload; creating it is
-          # idempotent for our purposes (an existing project makes this exit 1).
-          if ! "${wrangler[@]}" pages project create "$PAGES_PROJECT" --production-branch main; then
-            echo "::notice title=Cloudflare Pages project::${PAGES_PROJECT} already exists or could not be created; continuing with the deploy."
-          fi
-
-          set +e
-          "${wrangler[@]}" pages deploy report \
-            --project-name "$PAGES_PROJECT" \
-            --branch "$branch" \
-            --commit-hash "$HEAD_SHA" \
-            --commit-message "Visual report for PR #${PR_NUMBER} (${HEAD_SHA})" \
-            2>&1 | tee "$log"
-          status=${PIPESTATUS[0]}
-          set -e
-
-          if [ "$status" -ne 0 ]; then
+          if ! "${wrangler[@]}" preview --name "$preview" \
+            --tag "$HEAD_SHA" \
+            --message "Visual report for PR #${PR_NUMBER} (${HEAD_SHA})" \
+            --json > "$log"; then
+            cat "$log" >&2 || true
             echo "::warning title=Cloudflare deploy failed::The visual report is still available in the workflow artifact."
             echo "url=" >> "$GITHUB_OUTPUT"
+            echo "deployment_url=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
 
-          url="$(sed -n 's/.*Deployment alias URL: *\(https:\/\/[^[:space:]]*\.pages\.dev\).*/\1/p' "$log" | tail -n 1)"
+          cat "$log"
+          url="$(jq -r '.preview.urls[0] // .preview.url // empty' "$log" 2>/dev/null || true)"
+          deployment_url="$(jq -r '.deployment.urls[0] // .deployment.url // .preview.deploymentUrls[0] // empty' "$log" 2>/dev/null || true)"
           if [ -z "$url" ]; then
-            url="$(grep -oE 'https://[^[:space:]]+\.pages\.dev' "$log" | tail -n 1 || true)"
+            url="$(grep -oE 'https://[^"[:space:]]+\.workers\.dev' "$log" | head -n 1 || true)"
           fi
           if [ -z "$url" ]; then
-            echo "::warning title=Cloudflare deploy URL::Could not find a deployment URL in the wrangler output."
+            echo "::warning title=Cloudflare deploy URL::Could not find a Preview URL in the wrangler output."
             echo "url=" >> "$GITHUB_OUTPUT"
+            echo "deployment_url=" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-
           url="${url%/}"
+          deployment_url="${deployment_url%/}"
           echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "deployment_url=$deployment_url" >> "$GITHUB_OUTPUT"
           echo "### Visual report" >> "$GITHUB_STEP_SUMMARY"
           echo "" >> "$GITHUB_STEP_SUMMARY"
-          echo "- Report: ${url}/index.html" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Preview (latest): ${url}/index.html" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$deployment_url" ]; then
+            echo "- This commit: ${deployment_url}/index.html" >> "$GITHUB_STEP_SUMMARY"
+          fi
           echo "- Embedded preview: ${url}/embed.html" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build PR comment
@@ -284,6 +283,7 @@ jobs:
         continue-on-error: true
         env:
           REPORT_URL: ${{ steps.deploy.outputs.url }}
+          DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment_url }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           NO_BASELINE: ${{ steps.baseline.outputs.available != 'true' }}
         run: |
@@ -291,6 +291,9 @@ jobs:
           args=(--report report --out "$RUNNER_TEMP/visual-comment.md" --run-url "$RUN_URL")
           if [ -n "$REPORT_URL" ]; then
             args+=(--report-url "$REPORT_URL")
+          fi
+          if [ -n "$DEPLOYMENT_URL" ]; then
+            args+=(--deployment-url "$DEPLOYMENT_URL")
           fi
           if [ "$NO_BASELINE" = "true" ]; then
             args+=(--no-baseline)
@@ -360,63 +363,22 @@ jobs:
     timeout-minutes: 10
     env:
       HAS_CLOUDFLARE_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
-      PAGES_PROJECT: ${{ vars.CLOUDFLARE_PAGES_PROJECT || 'terraso-visual-report' }}
       PR_NUMBER: ${{ github.event.pull_request.number }}
+      WRANGLER_VERSION: '4.171.0'
 
     steps:
-      - name: Delete Cloudflare Pages deployments for this PR
+      - name: Delete the PR's Worker Preview
         if: env.HAS_CLOUDFLARE_TOKEN == 'true'
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: |
           set -euo pipefail
-          api="https://api.cloudflare.com/client/v4/accounts/${CLOUDFLARE_ACCOUNT_ID}/pages/projects/${PAGES_PROJECT}/deployments"
-          branch="pr-${PR_NUMBER}"
-          ids_file="$RUNNER_TEMP/visual-preview-deployments.txt"
-          : > "$ids_file"
+          wrangler=(npx --yes "wrangler@${WRANGLER_VERSION}")
+          preview="pr-${PR_NUMBER}"
 
-          # Collect first, delete second: deleting while paginating shifts the
-          # page offsets and would skip deployments.
-          page=1
-          per_page=25
-          while :; do
-            if ! response="$(curl --silent --show-error --fail-with-body \
-              --header "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-              "${api}?page=${page}&per_page=${per_page}")"; then
-              echo "::warning title=Visual preview cleanup::Could not list deployments (page ${page}); stopping."
-              break
-            fi
-
-            jq -r --arg branch "$branch" '
-              .result[]?
-              | select(
-                  ((.trigger.metadata.branch // "") == $branch) or
-                  ((.trigger.metadata.branch // "") | startswith($branch + "-"))
-                )
-              | .id' <<<"$response" >> "$ids_file"
-
-            count="$(jq -r '.result | length' <<<"$response")"
-            if [ "$count" -lt "$per_page" ]; then
-              break
-            fi
-            page=$((page + 1))
-          done
-
-          deleted=0
-          failed=0
-          while read -r id; do
-            [ -n "$id" ] || continue
-            if curl --silent --show-error --fail-with-body -o /dev/null \
-              -X DELETE \
-              --header "Authorization: Bearer ${CLOUDFLARE_API_TOKEN}" \
-              "${api}/${id}"; then
-              deleted=$((deleted + 1))
-            else
-              failed=$((failed + 1))
-              echo "::warning title=Visual preview cleanup::Failed to delete deployment ${id}."
-            fi
-          done < "$ids_file"
-
-          total="$(grep -c . "$ids_file" || true)"
-          echo "Visual previews for ${branch}: ${total} found, ${deleted} deleted, ${failed} failed." | tee -a "$GITHUB_STEP_SUMMARY"
+          if "${wrangler[@]}" preview delete --name "$preview" --skip-confirmation; then
+            echo "Deleted Worker Preview ${preview}." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=Visual preview cleanup::Could not delete Worker Preview ${preview} (it may never have been deployed)."
+          fi

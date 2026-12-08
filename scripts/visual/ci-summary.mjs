@@ -3,7 +3,8 @@
  * Turns report/summary.json into the markdown body of the pull request comment.
  *
  *   node scripts/visual/ci-summary.mjs --report report \
- *     --report-url https://pr-42.example.pages.dev \
+ *     --report-url https://pr-42-worker.example.workers.dev \
+ *     [--deployment-url https://abc123-pr-42-worker.example.workers.dev] \
  *     --run-url https://github.com/org/repo/actions/runs/123 \
  *     [--no-baseline] [--out comment.md]
  *
@@ -18,7 +19,7 @@ const MAX_LISTED_CHANGES = 12;
 
 const USAGE =
   'Usage: node scripts/visual/ci-summary.mjs [--report report] [--out comment.md] ' +
-  '[--report-url URL] [--run-url URL] [--no-baseline]';
+  '[--report-url URL] [--deployment-url URL] [--run-url URL] [--no-baseline]';
 
 class UsageError extends Error {}
 
@@ -27,6 +28,7 @@ const parseArgs = argv => {
     report: 'report',
     out: null,
     reportUrl: '',
+    deploymentUrl: '',
     runUrl: '',
     noBaseline: false,
   };
@@ -53,6 +55,10 @@ const parseArgs = argv => {
       options.reportUrl = value();
     } else if (arg.startsWith('--report-url=')) {
       options.reportUrl = arg.slice('--report-url='.length);
+    } else if (arg === '--deployment-url') {
+      options.deploymentUrl = value();
+    } else if (arg.startsWith('--deployment-url=')) {
+      options.deploymentUrl = arg.slice('--deployment-url='.length);
     } else if (arg === '--run-url') {
       options.runUrl = value();
     } else if (arg.startsWith('--run-url=')) {
@@ -124,15 +130,16 @@ const skippedLine = summary => {
   return skipped.length ? `Skipped stories: ${skipped.join('; ')}.` : null;
 };
 
-const linkLine = (reportUrl, runUrl) => {
+const linkLine = (reportUrl, deploymentUrl, runUrl) => {
   if (!reportUrl) {
     const runLink = runUrl ? ` See the [workflow run](${runUrl}).` : '';
     return `_Cloudflare deployment skipped or unavailable. The report is attached to the workflow artifact.${runLink}_`;
   }
-  const links = [
-    `[Open the full report](${reportUrl}/index.html)`,
-    `[Open embedded preview](${reportUrl}/embed.html)`,
-  ];
+  const links = [`[Open the full report](${reportUrl}/index.html)`];
+  if (deploymentUrl) {
+    links.push(`[Report for this commit](${deploymentUrl}/index.html)`);
+  }
+  links.push(`[Open embedded preview](${reportUrl}/embed.html)`);
   if (runUrl) {
     links.push(`[Workflow run](${runUrl})`);
   }
@@ -195,13 +202,19 @@ const commentMarkdown = (summary, options) => {
     lines.push('No changed screenshots.', '');
   }
 
-  lines.push(linkLine(trimSlash(options.reportUrl), options.runUrl), '');
+  lines.push(
+    linkLine(
+      trimSlash(options.reportUrl),
+      trimSlash(options.deploymentUrl),
+      options.runUrl
+    ),
+    ''
+  );
 
   const changed = firstChanged(summary);
-  if (options.reportUrl && changed) {
-    const imageUrl = `${trimSlash(
-      options.reportUrl
-    )}/images/after/${encodePath(changed.project)}/${encodePath(
+  const imageBase = trimSlash(options.deploymentUrl || options.reportUrl);
+  if (imageBase && changed) {
+    const imageUrl = `${imageBase}/images/after/${encodePath(changed.project)}/${encodePath(
       changed.id
     )}.png`;
     lines.push(`![${changed.project}/${changed.id}](${imageUrl})`, '');

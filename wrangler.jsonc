@@ -1,12 +1,13 @@
 // Workers static assets configuration for the visual report.
-// The GitHub workflow deploys the same ./report directory to Cloudflare Pages
-// (see visual/README.md); this config is the validated Workers fallback and is
-// what `npx wrangler deploy --dry-run` checks locally.
+// PRs deploy a Worker Preview (`wrangler preview --name pr-<n>`); the Worker
+// itself is created once with `wrangler deploy` because per-Worker API tokens
+// cannot create Workers. See visual/README.md.
 {
   "name": "terraso-visual-report",
   "compatibility_date": "2026-12-01",
   "assets": {
-    "directory": "./report"
+    "directory": "./report",
   },
-  "preview_urls": true
+  // Required by `wrangler preview`; empty because the report has no bindings.
+  "previews": {},
 }

@@ -9,7 +9,7 @@ story map viewer/editor, landscape view/list, a data visualization and a landsca
 with interaction states in the editor and a browser-side map registry for stories that
 render `<Map>` internally. Phase 3 replaces the crude compare output with a standalone,
 iframe-friendly viewer and makes the compare command report-only by default. Phase 4 adds
-the pull request workflow: a cached merge-base baseline, a Cloudflare Pages preview of the
+the pull request workflow: a cached merge-base baseline, a Cloudflare Workers Preview of the
 report, and an upserted summary comment. Phase 5 rebuilds the viewer around a responsive
 light/dark layout, a hierarchical screenshot tree, per-card modes and an on-image slider;
 phase 6 flattens the list into project groups with per-card collapse, restores the Fade
@@ -73,8 +73,8 @@ Supporting files outside this directory:
 | `scripts/visual/build-map-fixtures.mjs` | Regenerates `visual/public/map/*` and the glyph PBF                |
 | `scripts/visual/compare.mjs`            | Compares two stores, emits the standalone report                   |
 | `scripts/visual/report.mjs`             | Report HTML/CSS/JS template (inlined by `compare.mjs`)             |
-| `scripts/visual/ci-summary.mjs`         | `summary.json` -> PR comment markdown (used by the workflow)        |
-| `.github/workflows/visual.yml`          | PR visual report: baseline, suite, Pages deploy, comment           |
+| `scripts/visual/ci-summary.mjs`         | `summary.json` -> PR comment markdown (used by the workflow)       |
+| `.github/workflows/visual.yml`          | PR visual report: baseline, suite, Workers Preview deploy, comment |
 | `wrangler.jsonc`                        | Workers static assets config for the report (validated fallback)   |
 
 ## Commands
@@ -93,7 +93,7 @@ npm run visual:compare -- .screenshots/<key>-run1 .screenshots/<key>-run2 --fail
 
 # Build the PR comment body from a report (used by .github/workflows/visual.yml).
 npm run visual:ci-summary -- --report report --out /tmp/comment.md \
-  --report-url https://pr-42.terraso-visual-report.pages.dev
+  --report-url https://pr-42-terraso-visual-report.example.workers.dev
 
 # Validate the Workers static-assets fallback config against a generated report/.
 npx wrangler@4.171.0 deploy --dry-run --outdir /tmp/wrangler-dryrun
@@ -295,12 +295,12 @@ a new push arrives.
 
 ### Baseline strategy
 
-| Event | Baseline | Head run | Cache / artifact |
-| --- | --- | --- | --- |
-| `push` to `main`, `workflow_dispatch` | none | `VISUAL_STORE=<github.sha>` | cache key `visual-screenshots-<full sha>`; artifact `visual-<sha>-<run_id>-<attempt>` |
-| `pull_request`, cache hit | restored `.screenshots/<merge-base>` | `VISUAL_STORE=<github.sha>` (the PR merge commit) | artifact contains the head store and report |
-| `pull_request`, no cache, base has the harness | base commit run in a `git worktree` | same | artifact only; PR runs do not overwrite the cache |
-| `pull_request`, no baseline | empty `.screenshots/no-baseline` | same | report still generated |
+| Event                                          | Baseline                             | Head run                                          | Cache / artifact                                                                      |
+| ---------------------------------------------- | ------------------------------------ | ------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `push` to `main`, `workflow_dispatch`          | none                                 | `VISUAL_STORE=<github.sha>`                       | cache key `visual-screenshots-<full sha>`; artifact `visual-<sha>-<run_id>-<attempt>` |
+| `pull_request`, cache hit                      | restored `.screenshots/<merge-base>` | `VISUAL_STORE=<github.sha>` (the PR merge commit) | artifact contains the head store and report                                           |
+| `pull_request`, no cache, base has the harness | base commit run in a `git worktree`  | same                                              | artifact only; PR runs do not overwrite the cache                                     |
+| `pull_request`, no baseline                    | empty `.screenshots/no-baseline`     | same                                              | report still generated                                                                |
 
 The PR baseline is `git merge-base origin/<base_ref> HEAD` (computed after
 `fetch-depth: 0` plus an explicit fetch of the base branch). The cache key is exactly
@@ -327,67 +327,84 @@ retention. Cache writes happen only outside PR runs.
 
 ### Deployment
 
-The report is deployed to Cloudflare Pages with a per-PR branch deploy:
+Each PR gets a **Cloudflare Workers Preview**. `wrangler preview` creates or updates a
+Preview under the single `terraso-visual-report` Worker:
 
 ```bash
-npx wrangler@4.171.0 pages project create "$PAGES_PROJECT" --production-branch main  # idempotent; ignore "already exists"
-npx wrangler@4.171.0 pages deploy report \
-  --project-name "$PAGES_PROJECT" \
-  --branch "pr-<number>" \
-  --commit-hash "<head sha>" \
-  --commit-message "Visual report for PR #<number>"
+npx wrangler@4.171.0 preview --name "pr-<number>" \
+  --tag "<head sha>" \
+  --message "Visual report for PR #<number> (<head sha>)" \
+  --json
 ```
 
-Pages creates a stable alias `https://pr-<number>.<project>.pages.dev` (the alias is
-lowercased and non-alphanumerics become hyphens, which `pr-<number>` already satisfies) and
-prints `Deployment alias URL: <url>`; the workflow captures that into `$GITHUB_OUTPUT` and
-falls back to the last `*.pages.dev` URL in the output. The deployment is public.
+A Preview exposes two URLs, both read from the `--json` output (defensively: `.preview.urls[0]`
+and `.deployment.urls[0]` / `.deployment.url`, with a `*.workers.dev` grep as fallback):
+
+- **Preview URL** — always serves the latest deploy for the PR. The comment links the full
+  report and the embed page here.
+- **Deployment URL** — immutable for that exact deploy. The comment links it as
+  “Report for this commit” and uses it for the inline screenshot, so the image matches the
+  summary even after a newer commit deploys.
+
+The report is static assets (`assets.directory: "./report"` in `wrangler.jsonc`); the Worker
+has no script or bindings beyond the required empty `previews: {}` block. `wrangler preview`
+requires Wrangler >= 4.135.0 (the workflow pins 4.171.0). Previews are public by default and
+carry `X-Robots-Tag: noindex` on `workers.dev`. Limits: 100 Previews per Worker on the free
+plan (500 paid), 100 deployments per Preview with automatic oldest-first pruning.
+
+**One-time bootstrap.** A per-Worker API token cannot create Workers, so the Worker must
+exist before the first Preview deploy. Create it once with an admin/product-scoped token or
+locally:
+
+```bash
+CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... npx wrangler@4.171.0 deploy
+```
+
+That publishes whatever `report/` exists at the time (an empty directory is fine) to the
+Worker's production URL; PR runs only ever create/update Previews. If the Worker was created
+by `wrangler deploy` from this config, its production version is that placeholder.
 
 Required repository secrets:
 
-| Secret | Purpose |
-| --- | --- |
-| `CLOUDFLARE_API_TOKEN` | API token with **Cloudflare Pages: Edit** (and account read) |
-| `CLOUDFLARE_ACCOUNT_ID` | Account that owns the Pages project |
+| Secret                  | Purpose                                                                                                                 |
+| ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `CLOUDFLARE_API_TOKEN`  | **Account-owned** API token with the Workers role **Editor** scoped to **Individual Workers → `terraso-visual-report`** |
+| `CLOUDFLARE_ACCOUNT_ID` | Account that owns the Worker                                                                                            |
 
-Optional repository variable `CLOUDFLARE_PAGES_PROJECT` overrides the default project name
-`terraso-visual-report`. The workflow creates the project on the first deploy and tolerates
-the "already exists" error on later runs.
+The per-Worker scope is why the workflow moved off Cloudflare Pages: Pages tokens only have
+account-wide “Cloudflare Pages: Edit”, with no per-project filter, so a leaked token could
+touch every Pages project. Workers supports resource-level roles for API tokens; with the
+token scoped to one Worker, Wrangler can only act on that Worker. Create the token under
+**Manage Account → Account API Tokens** (account-owned; the `wrangler login` OAuth flow does
+not support granular permissions). Some accounts still report
+`com.cloudflare.edge.worker.script is not a supported resource type` when selecting an
+individual Worker, and creating a per-Worker token may require a Super Administrator; if
+that happens, fall back to Workers product **Editor** and note it here.
 
-**Workers static assets were evaluated and rejected for this use case.** Wrangler 4.171.0
-supports `wrangler versions upload --preview-alias pr-<number>` and Workers static assets
-config (`assets.directory`), but `versions upload` fails on the first upload because only
-`wrangler deploy` can create a Worker. Bootstrapping with `wrangler deploy` would publish PR
-content at the production URL, and Cloudflare's own docs now recommend Previews rather than
-aliased version URLs for PR testing (aliases expire with version retention). Pages gives a
-working first-run preview after an idempotent `pages project create`, a stable branch alias
-and a URL on stdout. `wrangler.jsonc` is still committed as the validated Workers fallback
-(`assets.directory: "./report"`, `preview_urls: true`); the workflow itself deploys with
-Pages. `npx wrangler@4.171.0 deploy --dry-run --outdir /tmp/wrangler-dryrun` succeeds
-locally against a generated `report/` (113 files, no bindings), which is how the config is
-checked without cloud credentials.
-
-Deploy runs only when `CLOUDFLARE_API_TOKEN` is set. A non-secret
-`HAS_CLOUDFLARE_TOKEN` job env makes the condition usable in a step-level `if:`; the
-credentials themselves are scoped to the deploy step, so the Playwright suite (which runs
-PR code) never sees them. Fork PRs have no secrets: they run the suite and upload the
-artifact, but skip deploy **and** comment. Deploy and comment steps are `continue-on-error`,
-so a Cloudflare outage cannot turn a visual report into a failing PR check.
+Deploy runs only when `CLOUDFLARE_API_TOKEN` is set. A non-secret `HAS_CLOUDFLARE_TOKEN` job
+env makes the condition usable in a step-level `if:`; the credentials themselves are scoped
+to the deploy step, so the Playwright suite (which runs PR code) never sees them. Fork PRs
+have no secrets: they run the suite and upload the artifact, but skip deploy **and** comment.
+Deploy and comment steps are `continue-on-error`, so a Cloudflare outage cannot turn a visual
+report into a failing PR check.
 
 ### Preview cleanup
 
-`pull_request: closed` (merge or abandon) runs a `cleanup` job that deletes every Pages
-deployment whose branch is `pr-<number>` (or starts with `pr-<number>-`, so a per-commit
-alias scheme would also be covered). It pages through
-`GET /accounts/{account}/pages/projects/{project}/deployments` collecting ids first, then
-issues `DELETE .../deployments/{id}` for each — deleting while paginating would shift the
-offsets and skip entries. It is best-effort: a missing project (the PR never deployed), a
-read-only token, or a transient API error logs a warning and leaves the job green. The
-deleted/found counts go to the job summary.
+`pull_request: closed` (merge or abandon) runs a `cleanup` job that deletes the PR's Preview
+and every deployment in it:
 
-Because the workflow uses `on.pull_request.types`, `closed` had to be added explicitly
-(the default types are `opened`, `synchronize`, `reopened`); the main `visual` job is gated
-on `action != 'closed'` so a close does not run the suite again.
+```bash
+npx wrangler@4.171.0 preview delete --name "pr-<number>" --skip-confirmation
+```
+
+It is best-effort: a missing Preview (the PR never deployed) or a read-only token logs a
+warning and leaves the job green. Cloudflare also prunes automatically — Previews beyond the
+per-Worker limit and deployments beyond 100 per Preview are deleted oldest-first — so the
+explicit delete is hygiene, not a hard requirement.
+
+Because the workflow uses `on.pull_request.types`, `closed` had to be added explicitly (the
+default types are `opened`, `synchronize`, `reopened`); the main `visual` job is gated on
+`action != 'closed'` so a close does not run the suite again.
 
 ### PR comment
 
@@ -629,10 +646,10 @@ contains only app stories.
 
 `playwright.visual.config.ts` has two projects:
 
-| Project   | Browser/config            | Tests                                                                                           |
-| --------- | ------------------------- | ----------------------------------------------------------------------------------------------- |
-| `desktop` | Chromium, 1440×900, DPR 1 | every area spec, the editor and the enumeration test                                              |
-| `mobile`  | `devices['Pixel 7']`      | every area spec; `editor.spec.ts`/`story-map-editor.spec.ts` ignored                              |
+| Project   | Browser/config            | Tests                                                                |
+| --------- | ------------------------- | -------------------------------------------------------------------- |
+| `desktop` | Chromium, 1440×900, DPR 1 | every area spec, the editor and the enumeration test                 |
+| `mobile`  | `devices['Pixel 7']`      | every area spec; `editor.spec.ts`/`story-map-editor.spec.ts` ignored |
 
 Mobile uses Chromium because Playwright ignores `isMobile` for Firefox. Both projects use
 the same swiftshader launch args. The enumeration test skips non-desktop projects
@@ -817,14 +834,12 @@ fontstack names contain spaces and commas, which makes a static path fragile.
 - **The header warning is a warning.** It does not change the exit code; `summary.json`
   records `comparable` and `fingerprintDifferences` for downstream automation.
 
-### Phase 4 decisions
+### Phase 4 decisions (superseded by phase 7)
 
-- **Cloudflare Pages, not Workers static assets, for the workflow deploy.** Wrangler 4.171.0
-  supports `versions upload --preview-alias`, but `versions upload` cannot create a Worker on
-  first use (only `wrangler deploy` can), and a bootstrap `wrangler deploy` would publish PR
-  content at the production URL. Pages creates the project on first deploy and gives a
-  stable `--branch pr-<number>` alias. `wrangler.jsonc` remains the
-  validated Workers fallback (`wrangler deploy --dry-run`), but the workflow uses Pages.
+- **Originally Cloudflare Pages, now Workers Previews.** Pages was chosen because it worked
+  on the first deploy without bootstrapping a Worker. It was replaced in phase 7 because
+  Pages tokens cannot be scoped to a single project, while Workers supports per-Worker API
+  token roles. See “Phase 7 decisions”.
 - **The baseline is best-effort, never a gate.** A cache miss triggers a base worktree run
   only when the base commit contains `playwright.visual.config.ts`; any base failure falls
   back to a no-baseline report. Baseline failures never fail the visual job.
@@ -950,3 +965,24 @@ fontstack names contain spaces and commas, which makes a static path fragile.
    acceptable at this story count; chunking/reuse is deferred.
 6. **Map screenshots depend on the offline style fixture**, so they prove layout, layers,
    labels, clusters and camera state, not satellite imagery.
+
+### Phase 7 decisions
+
+- **Workers Previews instead of Pages.** `wrangler preview --name pr-<number>` gives a
+  stable Preview URL plus an immutable Deployment URL per deploy, which is exactly the
+  per-PR/per-commit split the workflow needed. `wrangler preview delete` is a one-command
+  cleanup on `pull_request: closed`, replacing the Pages API pagination/delete loop.
+  Previews also auto-prune deployments (100 per Preview, oldest first).
+- **Per-Worker API token.** Workers supports resource-level roles for account-owned API
+  tokens; Pages only has account-wide `Cloudflare Pages: Edit`. The workflow token is
+  scoped to the individual `terraso-visual-report` Worker, so it cannot touch other Workers
+  (and cannot touch Pages or other products at all).
+- **One-time bootstrap is unavoidable.** Per-Worker tokens cannot create Workers, so the
+  Worker must be created once with `wrangler deploy` and an admin/product-scoped token (or
+  locally). After that, every PR run uses the scoped token and `wrangler preview`.
+- **Two URLs in the comment.** The Preview URL (latest) carries the report and embed links;
+  the Deployment URL carries “Report for this commit” and the inline screenshot, so the
+  image cannot drift ahead of the summary after a new push.
+- **Version aliases were not used.** Cloudflare's docs now recommend Previews over
+  `versions upload --preview-alias` for branch/PR work; aliases share production resources
+  and die with version retention.
