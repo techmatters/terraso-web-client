@@ -5,8 +5,8 @@
   "private": true,
   "sideEffects": [
     "src/config.ts",
-    "visual/**",
-    "visual/**/*.css"
+    "screenshot-regression-test/**",
+    "screenshot-regression-test/**/*.css"
   ],
   "dependencies": {
     "@emotion/styled": "^11.14.1",
@@ -85,7 +85,7 @@
     "format-css": "npm run lint-css -- --fix",
     "check-modules": "depcheck",
     "build": "npm run generate-types && vite build",
-    "build:visual": "npm run generate-types && vite build --config vite.visual.config.ts",
+    "build:screenshot-regression-test": "npm run generate-types && vite build --config vite.screenshot-regression-test.config.ts",
     "build-sentry": "npm run generate-types && vite build && npm run sentry:sourcemaps",
     "build-serve": "vite preview",
     "test": "npm run test:server && npm run test:client",
@@ -101,10 +101,10 @@
     "localization-check-missing": "node scripts/localization/missing-check.mjs",
     "sentry:sourcemaps": "sentry-cli sourcemaps inject --org techmatters --project terraso-web-client ./build && sentry-cli sourcemaps upload --org techmatters --project terraso-web-client ./build",
     "prepare": "husky",
-    "visual:test": "playwright test --config playwright.visual.config.ts",
-    "visual:compare": "node scripts/visual/compare.mjs",
-    "visual:ci-summary": "node scripts/visual/ci-summary.mjs",
-    "visual:fixtures": "node scripts/visual/build-map-fixtures.mjs"
+    "screenshot-regression-test:test": "playwright test --config playwright.screenshot-regression-test.config.ts",
+    "screenshot-regression-test:compare": "node scripts/screenshot-regression-test/compare.mjs",
+    "screenshot-regression-test:ci-summary": "node scripts/screenshot-regression-test/ci-summary.mjs",
+    "screenshot-regression-test:fixtures": "node scripts/screenshot-regression-test/build-map-fixtures.mjs"
   },
   "browserslist": [
     ">0.2%",

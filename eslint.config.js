@@ -107,7 +107,7 @@ export default [
     ignores: [
       'node_modules/**',
       'build/**',
-      'build-visual/**',
+      'build-screenshot-regression-test/**',
       'server/**',
       'src/terrasoApi/shared/graphqlSchema/**',
     ],
@@ -117,9 +117,12 @@ export default [
     files: ['**/*.{js,jsx,ts,tsx}'],
   })),
   {
-    // Standalone Playwright/visual tooling: relative imports are the norm here,
+    // Standalone Playwright/screenshot tooling: relative imports are the norm here,
     // and `use(...)` is Playwright's fixture callback, not a React hook.
-    files: ['visual/**/*.{ts,tsx}', 'tests/visual/**/*.{ts,tsx}'],
+    files: [
+      'screenshot-regression-test/**/*.{ts,tsx}',
+      'tests/screenshot-regression-test/**/*.{ts,tsx}',
+    ],
     rules: {
       'no-restricted-imports': 'off',
       'react-hooks/rules-of-hooks': 'off',

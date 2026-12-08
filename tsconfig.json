@@ -25,10 +25,10 @@
     },
     "include": [
         "src",
-        "visual",
-        "tests/visual",
-        "vite.visual.config.ts",
-        "playwright.visual.config.ts",
-        "scripts/visual/*.mjs"
+        "screenshot-regression-test",
+        "tests/screenshot-regression-test",
+        "vite.screenshot-regression-test.config.ts",
+        "playwright.screenshot-regression-test.config.ts",
+        "scripts/screenshot-regression-test/*.mjs"
     ]
 }

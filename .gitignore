@@ -36,9 +36,9 @@ src/terrasoApi/shared/graphqlSchema
 
 .playwright-cli
 
-# visual regression
+# screenshot regression test
 /.screenshots
-/build-visual
+/build-screenshot-regression-test
 /report
 /test-results
 /.playwright

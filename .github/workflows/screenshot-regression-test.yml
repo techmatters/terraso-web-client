@@ -1,0 +1,357 @@
+name: screenshot-regression-test
+
+# Screenshot regression report for pull requests.
+#
+# Design:
+# - Every pull request runs the suite twice: once against the merge-base in a
+#   git worktree (the "before"), once against the PR head (the "after").
+#   Screenshots are stored under `.screenshots/<commit>/`.
+# - There is no cache and no run on push to main: the baseline always comes
+#   from the merge-base run, so the comparison never depends on cache state.
+# - Comparison is report-only: `compare.mjs` is never called with
+#   `--fail-on-diff`, so screenshot changes never gate the PR.
+# - Deploy and comment only run for same-repository PRs. Fork PRs still run the
+#   suite and upload the artifact.
+# - Each PR gets a Workers Preview (`wrangler preview --name pr-<number>`): a
+#   stable Preview URL for the latest deploy plus an immutable Deployment URL
+#   for the commit. Closing or merging the PR deletes that Preview.
+#
+# Required repository secrets (for deployment):
+#   CLOUDFLARE_API_TOKEN   - account-owned API token with the Workers "Editor"
+#                            role scoped to the individual
+#                            `web-app-screenshot-test` Worker
+#                            (Workers > Individual Workers > Editor)
+#   CLOUDFLARE_ACCOUNT_ID  - the Cloudflare account id that owns the Worker
+#
+# The Worker must exist before the first Preview deploy: a per-Worker token
+# cannot create Workers. Bootstrap it once with `wrangler deploy` using an
+# admin/product-scoped token or the dashboard; see
+# screenshot-regression-test/README.md.
+#
+# The workflow deliberately does not use `pull_request_target`: fork PRs never
+# receive secrets, and the deploy/comment steps are skipped for them.
+
+on:
+  pull_request:
+    branches:
+      - main
+    # `closed` is not in the default set; the cleanup job needs it.
+    types: [opened, synchronize, reopened, closed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+# One run per PR (or ref for manual runs); a new push cancels the previous
+# report, because only the latest head is interesting.
+concurrency:
+  group: screenshot-regression-test-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  screenshot-regression-test:
+    name: Screenshot regression test
+    if: github.event_name != 'pull_request' || github.event.action != 'closed'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # `HAS_CLOUDFLARE_TOKEN` is the non-secret indirection that makes the
+      # secret usable in a step-level `if:` (`env.HAS_CLOUDFLARE_TOKEN == 'true'`).
+      # The actual credentials are scoped to the deploy step only, so the
+      # Playwright suite (which runs PR code) never sees them. Secrets are empty
+      # for fork pull requests, so the deploy step skips cleanly.
+      HAS_CLOUDFLARE_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+      WRANGLER_VERSION: '4.171.0'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: '.tool-versions'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Compute store keys
+        id: stores
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.base_ref }}
+          PUSH_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+            base_sha="$(git merge-base "origin/${BASE_REF}" HEAD | head -n 1)"
+            head_sha="$PUSH_SHA"
+          else
+            base_sha=""
+            head_sha="$PUSH_SHA"
+          fi
+
+          echo "base_sha=$base_sha" >> "$GITHUB_OUTPUT"
+          echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
+          echo "head_store=.screenshots/$head_sha" >> "$GITHUB_OUTPUT"
+          if [ -n "$base_sha" ]; then
+            echo "base_store=.screenshots/$base_sha" >> "$GITHUB_OUTPUT"
+          else
+            echo "base_store=" >> "$GITHUB_OUTPUT"
+          fi
+
+      # A merge-base that predates the harness cannot produce a baseline. Skip
+      # the worktree run instead of paying for an install and a failed build.
+      - name: Check baseline commit for the harness
+        id: baseline-check
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ steps.stores.outputs.base_sha }}
+        run: |
+          if git cat-file -e "${BASE_SHA}:playwright.screenshot-regression-test.config.ts" 2>/dev/null; then
+            echo "has_harness=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "has_harness=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=No screenshot baseline::${BASE_SHA} does not contain the screenshot harness; skipping the baseline run."
+          fi
+
+      # Baseline failures are reported as a no-baseline run, not as a failed
+      # job: the baseline is best-effort. `continue-on-error` keeps the job
+      # alive; `Resolve baseline` only accepts a successful run.
+      - name: Run baseline suite in a worktree
+        id: baseline-run
+        if: github.event_name == 'pull_request' && steps.baseline-check.outputs.has_harness == 'true'
+        continue-on-error: true
+        env:
+          BASE_SHA: ${{ steps.stores.outputs.base_sha }}
+        run: |
+          set -euo pipefail
+          worktree="$RUNNER_TEMP/screenshot-base"
+          rm -rf "$worktree"
+          git worktree add --detach "$worktree" "$BASE_SHA"
+          cd "$worktree"
+          npm ci
+          npx playwright install chromium
+          SCREENSHOT_REGRESSION_TEST_STORE="$BASE_SHA" npx playwright test --config playwright.screenshot-regression-test.config.ts
+          mkdir -p "$GITHUB_WORKSPACE/.screenshots"
+          cp -R ".screenshots/${BASE_SHA}" "$GITHUB_WORKSPACE/.screenshots/${BASE_SHA}"
+
+      - name: Resolve baseline
+        id: baseline
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_STORE: ${{ steps.stores.outputs.base_store }}
+          BASELINE_OUTCOME: ${{ steps.baseline-run.outcome }}
+        run: |
+          set -euo pipefail
+          available=false
+          if [ -n "$BASE_STORE" ] && [ -f "$BASE_STORE/run.json" ] && [ "$BASELINE_OUTCOME" = "success" ]; then
+            available=true
+          fi
+
+          if [ "$available" = "true" ]; then
+            echo "store=$BASE_STORE" >> "$GITHUB_OUTPUT"
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            # compare.mjs has no "after only" mode; an empty directory produces
+            # a valid report with only after images, all classified as new.
+            rm -rf .screenshots/no-baseline
+            mkdir -p .screenshots/no-baseline
+            echo "store=.screenshots/no-baseline" >> "$GITHUB_OUTPUT"
+            echo "available=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=No screenshot baseline::Comparing the head run against an empty store; every screenshot will be reported as new."
+          fi
+
+      - name: Run screenshot suite
+        id: head-run
+        env:
+          SCREENSHOT_REGRESSION_TEST_STORE: ${{ steps.stores.outputs.head_sha }}
+        run: npx playwright test --config playwright.screenshot-regression-test.config.ts
+
+      - name: Build comparison report
+        id: compare
+        if: github.event_name == 'pull_request' && steps.head-run.outcome == 'success'
+        env:
+          BASE_STORE: ${{ steps.baseline.outputs.store }}
+          HEAD_STORE: ${{ steps.stores.outputs.head_store }}
+        run: node scripts/screenshot-regression-test/compare.mjs "$BASE_STORE" "$HEAD_STORE" --out report
+
+      - name: Upload screenshots and report
+        if: always() && steps.stores.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshot-regression-test-${{ steps.stores.outputs.head_sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            .screenshots
+            report
+          if-no-files-found: warn
+          retention-days: 14
+
+      # Workers Preview per pull request. `wrangler preview --name pr-<n>`
+      # creates or updates a Preview under the `web-app-screenshot-test` Worker:
+      # a stable Preview URL (latest deploy) and an immutable Deployment URL for
+      # this commit. The Worker itself must exist already; per-Worker API tokens
+      # cannot create Workers (see screenshot-regression-test/README.md for the
+      # one-time bootstrap).
+      - name: Deploy report to Cloudflare Workers Preview
+        id: deploy
+        if: github.event_name == 'pull_request' && steps.compare.outcome == 'success' && github.event.pull_request.head.repo.full_name == github.repository && env.HAS_CLOUDFLARE_TOKEN == 'true'
+        continue-on-error: true
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ steps.stores.outputs.head_sha }}
+          NO_COLOR: '1'
+        run: |
+          set -euo pipefail
+          wrangler=(npx --yes "wrangler@${WRANGLER_VERSION}")
+          preview="pr-${PR_NUMBER}"
+          log="$RUNNER_TEMP/wrangler-preview.json"
+
+          if ! "${wrangler[@]}" preview --name "$preview" \
+            --tag "$HEAD_SHA" \
+            --message "Screenshot report for PR #${PR_NUMBER} (${HEAD_SHA})" \
+            --json > "$log"; then
+            cat "$log" >&2 || true
+            echo "::warning title=Cloudflare deploy failed::The screenshot report is still available in the workflow artifact."
+            echo "url=" >> "$GITHUB_OUTPUT"
+            echo "deployment_url=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          cat "$log"
+          url="$(jq -r '.preview.urls[0] // .preview.url // empty' "$log" 2>/dev/null || true)"
+          deployment_url="$(jq -r '.deployment.urls[0] // .deployment.url // .preview.deploymentUrls[0] // empty' "$log" 2>/dev/null || true)"
+          if [ -z "$url" ]; then
+            url="$(grep -oE 'https://[^"[:space:]]+\.workers\.dev' "$log" | head -n 1 || true)"
+          fi
+          if [ -z "$url" ]; then
+            echo "::warning title=Cloudflare deploy URL::Could not find a Preview URL in the wrangler output."
+            echo "url=" >> "$GITHUB_OUTPUT"
+            echo "deployment_url=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          url="${url%/}"
+          deployment_url="${deployment_url%/}"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "deployment_url=$deployment_url" >> "$GITHUB_OUTPUT"
+          echo "### Screenshot report" >> "$GITHUB_STEP_SUMMARY"
+          echo "" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Preview (latest): ${url}/index.html" >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$deployment_url" ]; then
+            echo "- This commit: ${deployment_url}/index.html" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Build PR comment
+        id: comment
+        if: github.event_name == 'pull_request' && steps.compare.outcome == 'success'
+        continue-on-error: true
+        env:
+          REPORT_URL: ${{ steps.deploy.outputs.url }}
+          DEPLOYMENT_URL: ${{ steps.deploy.outputs.deployment_url }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          NO_BASELINE: ${{ steps.baseline.outputs.available != 'true' }}
+        run: |
+          set -euo pipefail
+          args=(--report report --out "$RUNNER_TEMP/screenshot-comment.md" --run-url "$RUN_URL")
+          if [ -n "$REPORT_URL" ]; then
+            args+=(--report-url "$REPORT_URL")
+          fi
+          if [ -n "$DEPLOYMENT_URL" ]; then
+            args+=(--deployment-url "$DEPLOYMENT_URL")
+          fi
+          if [ "$NO_BASELINE" = "true" ]; then
+            args+=(--no-baseline)
+          fi
+          node scripts/screenshot-regression-test/ci-summary.mjs "${args[@]}"
+
+      # Update the previous bot comment (hidden marker) instead of posting a
+      # new one. Issue comments (not review comments) host the summary: the
+      # `pulls.*ReviewComment*` APIs only address file/line comments.
+      # `pull-requests: write` is enough for issue comments on same-repo PRs;
+      # fork PRs are skipped above because their token is read-only.
+      - name: Post or update PR comment
+        if: github.event_name == 'pull_request' && steps.compare.outcome == 'success' && steps.comment.outcome == 'success' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const marker = '<!-- screenshot-regression-test -->';
+            const body = fs.readFileSync(
+              `${process.env.RUNNER_TEMP}/screenshot-comment.md`,
+              'utf8'
+            );
+            const comments = await github.paginate(
+              github.rest.issues.listComments,
+              {
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                per_page: 100,
+              }
+            );
+            const existing = comments.find(
+              comment =>
+                comment.user &&
+                comment.user.type === 'Bot' &&
+                comment.body &&
+                comment.body.includes(marker)
+            );
+            if (existing) {
+              await github.rest.issues.updateComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                comment_id: existing.id,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: context.issue.number,
+                body,
+              });
+            }
+
+  # Closing or merging the PR deletes the `pr-<number>` Preview.
+  # Best-effort: a missing Preview (never deployed) or a transient API error is
+  # a warning, not a failed job.
+  cleanup:
+    name: Clean up screenshot previews
+    if: >-
+      github.event_name == 'pull_request' &&
+      github.event.action == 'closed' &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HAS_CLOUDFLARE_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      WRANGLER_VERSION: '4.171.0'
+
+    steps:
+      - name: Delete the PR's Worker Preview
+        if: env.HAS_CLOUDFLARE_TOKEN == 'true'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          wrangler=(npx --yes "wrangler@${WRANGLER_VERSION}")
+          preview="pr-${PR_NUMBER}"
+
+          if "${wrangler[@]}" preview delete --name "$preview" --skip-confirmation; then
+            echo "Deleted Worker Preview ${preview}." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::warning title=Screenshot preview cleanup::Could not delete Worker Preview ${preview} (it may never have been deployed)."
+          fi

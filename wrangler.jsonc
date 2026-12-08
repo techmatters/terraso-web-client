@@ -1,7 +1,7 @@
-// Workers static assets configuration for the visual report.
+// Workers static assets configuration for the screenshot report.
 // PRs deploy a Worker Preview (`wrangler preview --name pr-<n>`); the Worker
 // itself is created once with `wrangler deploy` because per-Worker API tokens
-// cannot create Workers. See visual/README.md.
+// cannot create Workers. See screenshot-regression-test/README.md.
 {
   "name": "web-app-screenshot-test",
   "compatibility_date": "2026-12-01",
