@@ -34,14 +34,8 @@ name: visual
 
 on:
   pull_request:
-    branches:
-      - main
     # `closed` is not in the default set; the cleanup job needs it.
     types: [opened, synchronize, reopened, closed]
-  push:
-    branches:
-      - main
-  workflow_dispatch:
 
 permissions:
   contents: read
