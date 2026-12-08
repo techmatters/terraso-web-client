@@ -153,7 +153,6 @@ const Cards = props => {
                 sm: 0,
               }}
               sx={{
-                justifyContent: 'center',
                 alignItems: 'center',
                 width: '100%',
                 justifyContent: 'space-between',
