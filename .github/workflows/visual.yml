@@ -21,7 +21,7 @@ name: visual
 #
 # Required repository secrets (for deployment):
 #   CLOUDFLARE_API_TOKEN   - account-owned API token with the Workers "Editor"
-#                            role scoped to the individual `terraso-visual-report`
+#                            role scoped to the individual `web-app-screenshot-test`
 #                            Worker (Workers > Individual Workers > Editor)
 #   CLOUDFLARE_ACCOUNT_ID  - the Cloudflare account id that owns the Worker
 #
@@ -222,7 +222,7 @@ jobs:
           key: visual-screenshots-${{ steps.stores.outputs.head_sha }}
 
       # Workers Preview per pull request. `wrangler preview --name pr-<n>`
-      # creates or updates a Preview under the `terraso-visual-report` Worker:
+      # creates or updates a Preview under the `web-app-screenshot-test` Worker:
       # a stable Preview URL (latest deploy) and an immutable Deployment URL for
       # this commit. The Worker itself must exist already; per-Worker API tokens
       # cannot create Workers (see visual/README.md for the one-time bootstrap).

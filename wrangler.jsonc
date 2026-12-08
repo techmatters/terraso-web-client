@@ -3,7 +3,7 @@
 // itself is created once with `wrangler deploy` because per-Worker API tokens
 // cannot create Workers. See visual/README.md.
 {
-  "name": "terraso-visual-report",
+  "name": "web-app-screenshot-test",
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./report",

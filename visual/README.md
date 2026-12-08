@@ -93,7 +93,7 @@ npm run visual:compare -- .screenshots/<key>-run1 .screenshots/<key>-run2 --fail
 
 # Build the PR comment body from a report (used by .github/workflows/visual.yml).
 npm run visual:ci-summary -- --report report --out /tmp/comment.md \
-  --report-url https://pr-42-terraso-visual-report.example.workers.dev
+  --report-url https://pr-42-web-app-screenshot-test.example.workers.dev
 
 # Validate the Workers static-assets fallback config against a generated report/.
 npx wrangler@4.171.0 deploy --dry-run --outdir /tmp/wrangler-dryrun
@@ -328,7 +328,7 @@ retention. Cache writes happen only outside PR runs.
 ### Deployment
 
 Each PR gets a **Cloudflare Workers Preview**. `wrangler preview` creates or updates a
-Preview under the single `terraso-visual-report` Worker:
+Preview under the single `web-app-screenshot-test` Worker:
 
 ```bash
 npx wrangler@4.171.0 preview --name "pr-<number>" \
@@ -368,7 +368,7 @@ Required repository secrets:
 
 | Secret                  | Purpose                                                                                                                 |
 | ----------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| `CLOUDFLARE_API_TOKEN`  | **Account-owned** API token with the Workers role **Editor** scoped to **Individual Workers → `terraso-visual-report`** |
+| `CLOUDFLARE_API_TOKEN`  | **Account-owned** API token with the Workers role **Editor** scoped to **Individual Workers → `web-app-screenshot-test`** |
 | `CLOUDFLARE_ACCOUNT_ID` | Account that owns the Worker                                                                                            |
 
 The per-Worker scope is why the workflow moved off Cloudflare Pages: Pages tokens only have
@@ -975,7 +975,7 @@ fontstack names contain spaces and commas, which makes a static path fragile.
   Previews also auto-prune deployments (100 per Preview, oldest first).
 - **Per-Worker API token.** Workers supports resource-level roles for account-owned API
   tokens; Pages only has account-wide `Cloudflare Pages: Edit`. The workflow token is
-  scoped to the individual `terraso-visual-report` Worker, so it cannot touch other Workers
+  scoped to the individual `web-app-screenshot-test` Worker, so it cannot touch other Workers
   (and cannot touch Pages or other products at all).
 - **One-time bootstrap is unavoidable.** Per-Worker tokens cannot create Workers, so the
   Worker must be created once with `wrangler deploy` and an admin/product-scoped token (or
