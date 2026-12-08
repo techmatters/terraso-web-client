@@ -23,6 +23,8 @@ const containedHoverShadow =
   '0 1px 5px 0 rgba(0, 0, 0, 0.12), 0 2px 2px 0 rgba(0, 0, 0, 0.14), 0 3px 1px -2px rgba(0, 0, 0, 0.20)';
 
 const colorTheme = createTheme({
+  // Intentional layout change for the visual-diff demo: 25% more spacing.
+  spacing: 10,
   breakpoints: {
     values: {
       xs: 0,
@@ -39,12 +41,12 @@ const colorTheme = createTheme({
   palette: {
     tonalOffset: 0.2,
     primary: {
-      main: '#028843',
+      main: '#7b3fe4',
       hover: '#006130',
       background: '#FFFFFF',
     },
     secondary: {
-      main: '#00344D',
+      main: '#c2185b',
     },
     link: '#076B8E',
     success: {
