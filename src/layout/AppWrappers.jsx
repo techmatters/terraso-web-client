@@ -15,11 +15,11 @@
  * along with this program. If not, see https://www.gnu.org/licenses/.
  */
 
-import { StrictMode } from 'react';
+import { StrictMode, useLayoutEffect, useRef } from 'react';
 import { Helmet, HelmetProvider } from 'react-helmet-async';
 import { useTranslation } from 'react-i18next';
 import { Provider } from 'react-redux';
-import { BrowserRouter } from 'react-router';
+import { BrowserRouter, useLocation } from 'react-router';
 import { ThemeProvider } from '@mui/material';
 
 import ErrorMonitoringProvider from 'terraso-web-client/monitoring/error';
@@ -41,7 +41,19 @@ import RefreshProgressProvider from 'terraso-web-client/layout/RefreshProgressPr
 import { BreadcrumbsContextProvider } from 'terraso-web-client/navigation/breadcrumbsContext';
 import { useHasServerSideMetaTags } from 'terraso-web-client/navigation/components/Routes';
 
+const useClearCanonicalOnNavigation = () => {
+  const pathname = useLocation()?.pathname;
+  const previousPath = useRef(pathname);
+  useLayoutEffect(() => {
+    if (previousPath.current !== pathname) {
+      document.head.querySelector('link[rel="canonical"]')?.remove();
+      previousPath.current = pathname;
+    }
+  }, [pathname]);
+};
+
 const DefaultMetaTags = () => {
+  useClearCanonicalOnNavigation();
   const { t } = useTranslation();
   const hasServerSideMetaTags = useHasServerSideMetaTags();
 

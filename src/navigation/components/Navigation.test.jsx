@@ -98,19 +98,9 @@ test('Navigation: Test select', async () => {
   );
 });
 test('Navigation: Test navigation', async () => {
-  useLocation
-    .mockReturnValueOnce({
-      pathname: '/',
-    })
-    .mockReturnValueOnce({
-      pathname: '/',
-    })
-    .mockReturnValueOnce({
-      pathname: '/landscapes',
-    })
-    .mockReturnValueOnce({
-      pathname: '/landscapes',
-    });
+  useLocation.mockImplementation(
+    jest.requireActual('react-router').useLocation
+  );
   await setup();
   expect(useLocation).toHaveBeenCalled();
   await act(async () =>
