@@ -279,8 +279,8 @@ network access: CSS, JS, the manifest and every image are inlined or copied loca
 
 ## CI workflow
 
-`.github/workflows/screenshot-regression-test.yml` runs on `pull_request` to `main` and
-`workflow_dispatch`. It never gates a pull request: `compare.mjs` is never called with
+`.github/workflows/screenshot-regression-test.yml` runs on `pull_request` (any base branch).
+It never gates a pull request: `compare.mjs` is never called with
 `--fail-on-diff`, there is no required check, and baseline/deploy/comment failures are
 handled without failing the run. The job fails only when the suite (or the comparison
 itself) breaks.
@@ -308,9 +308,6 @@ empty `.screenshots/no-baseline` store and every screenshot is classified `new`;
 succeeds. The workflow skips the worktree entirely when the merge-base does not contain
 `playwright.screenshot-regression-test.config.ts` (a PR based on `main` before this harness
 merged).
-
-`workflow_dispatch` runs only the head suite and uploads the artifact; there is no comparison
-outside pull requests.
 
 Artifacts are named `screenshot-regression-test-<full head sha>-<run_id>-<run_attempt>` and
 contain `.screenshots` and `report/`, with 14-day retention.

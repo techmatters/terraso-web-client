@@ -33,11 +33,8 @@ name: screenshot-regression-test
 
 on:
   pull_request:
-    branches:
-      - main
     # `closed` is not in the default set; the cleanup job needs it.
     types: [opened, synchronize, reopened, closed]
-  workflow_dispatch:
 
 permissions:
   contents: read
