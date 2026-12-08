@@ -85,7 +85,7 @@
     "format-css": "npm run lint-css -- --fix",
     "check-modules": "depcheck",
     "build": "npm run generate-types && vite build",
-    "build:visual": "vite build --config vite.visual.config.ts",
+    "build:visual": "npm run generate-types && vite build --config vite.visual.config.ts",
     "build-sentry": "npm run generate-types && vite build && npm run sentry:sourcemaps",
     "build-serve": "vite preview",
     "test": "npm run test:server && npm run test:client",
