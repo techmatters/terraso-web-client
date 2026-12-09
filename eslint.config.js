@@ -110,6 +110,11 @@ export default [
       'build-screenshot-regression-test/**',
       'server/**',
       'src/terrasoApi/shared/graphqlSchema/**',
+      // Static assets of the generated screenshot report: plain browser
+      // script/CSS, kept verbatim rather than app source.
+      'scripts/screenshot-regression-test/report/**',
+      // compare.mjs output.
+      'report/**',
     ],
   },
   ...compatConfigs.map(config => ({

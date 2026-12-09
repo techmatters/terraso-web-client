@@ -1,2 +1,4 @@
 src/terrasoApi/shared/graphqlSchema
 screenshot-regression-test/public/map
+scripts/screenshot-regression-test/report
+report
