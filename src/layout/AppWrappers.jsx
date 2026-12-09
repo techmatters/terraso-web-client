@@ -61,10 +61,17 @@ const DefaultMetaTags = () => {
 
 // Wrappers
 // Router, Theme, Global State, Permissions, Notifications, Breadcrumbs
-const AppWrappers = ({ children, theme, store, permissionsRules }) => {
+const AppWrappers = ({
+  children,
+  theme,
+  store,
+  permissionsRules,
+  router: Router = BrowserRouter,
+  routerProps = {},
+}) => {
   return (
     <StrictMode>
-      <BrowserRouter>
+      <Router {...routerProps}>
         <HelmetProvider>
           <ThemeProvider theme={theme}>
             <ErrorMonitoringProvider>
@@ -87,7 +94,7 @@ const AppWrappers = ({ children, theme, store, permissionsRules }) => {
             </ErrorMonitoringProvider>
           </ThemeProvider>
         </HelmetProvider>
-      </BrowserRouter>
+      </Router>
     </StrictMode>
   );
 };
