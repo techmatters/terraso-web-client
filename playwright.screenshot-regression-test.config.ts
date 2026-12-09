@@ -15,7 +15,7 @@
  * along with this program. If not, see https://www.gnu.org/licenses/.
  */
 
-import { defineConfig } from '@playwright/test';
+import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 4173;
 const BASE_URL = `http://localhost:${PORT}`;
@@ -53,6 +53,25 @@ export default defineConfig({
           ],
         },
       },
+    },
+    {
+      // Chromium: Playwright ignores `isMobile` for Firefox, and the app's
+      // mobile layout cares about the device pixel ratio/viewport.
+      name: 'mobile',
+      use: {
+        ...devices['Pixel 7'],
+        // Deterministic screenshots: the device descriptor sets 2.625.
+        deviceScaleFactor: 1,
+        launchOptions: {
+          args: [
+            '--enable-unsafe-swiftshader',
+            '--use-gl=angle',
+            '--use-angle=swiftshader',
+          ],
+        },
+      },
+      // The editor replaces the form with a small-screen preview on mobile.
+      testIgnore: '**/story-map-editor.spec.ts',
     },
   ],
   webServer: {
