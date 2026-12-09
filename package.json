@@ -100,7 +100,8 @@
     "localization-check-missing": "node scripts/localization/missing-check.mjs",
     "sentry:sourcemaps": "sentry-cli sourcemaps inject --org techmatters --project terraso-web-client ./build && sentry-cli sourcemaps upload --org techmatters --project terraso-web-client ./build",
     "prepare": "husky",
-    "screenshot-regression-test:test": "playwright test --config playwright.screenshot-regression-test.config.ts"
+    "screenshot-regression-test:test": "playwright test --config playwright.screenshot-regression-test.config.ts",
+    "screenshot-regression-test:compare": "node scripts/screenshot-regression-test/compare.mjs"
   },
   "browserslist": [
     ">0.2%",
@@ -153,7 +154,9 @@
     "jest-environment-jsdom": "^30.3.0",
     "jest-when": "^4.0.2",
     "lint-staged": "^16.4.0",
+    "pixelmatch": "^8.0.0",
     "plausible-tracker": "^0.3.9",
+    "pngjs": "^7.0.0",
     "prettier": "^3.8.3",
     "react-app-polyfill": "^3.0.0",
     "stylelint": "^17.8.0",
