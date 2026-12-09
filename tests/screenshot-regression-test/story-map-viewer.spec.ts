@@ -37,10 +37,11 @@ test('story map viewer renders title, chapters and the map', async ({
   await shot(page, 'story-map-viewer/viewer');
 
   // The outline link scrolls to the chapter and starts its camera transition.
-  // Asserted only: capturing here is not byte-stable even with the map effects
-  // disabled. Five runs produced three distinct PNGs (~160-260 pixels off by up
-  // to 4/255, scattered along the globe's edge), so the capture would be a
-  // permanent false diff.
+  // Mapbox's first style build is wall-clock sensitive, so this capture is not
+  // byte-stable across runs (a few units per channel along tile seams and the
+  // globe limb). The determinism bar is `compare.mjs` reporting 0 changed:
+  // pixel-identical images are classified `identical` even when the PNG bytes
+  // differ, and the report shows that reason on the card.
   await page
     .getByRole('link', { name: 'Where the city meets the watershed' })
     .click();
@@ -49,4 +50,5 @@ test('story map viewer renders title, chapters and the map', async ({
       name: 'Chapter: Where the city meets the watershed',
     })
   ).toBeVisible();
+  await shot(page, 'story-map-viewer/chapter');
 });

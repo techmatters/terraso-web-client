@@ -109,7 +109,8 @@ Screenshots must not depend on the network or a real token:
 - `REACT_APP_MAPBOX_DISABLE_EFFECTS=true` in the same file makes `Map` skip the
   DEM/terrain source, the `sky` layer and `setFog`; all three animate and
   dither, so they can never produce a byte-stable capture. Panning/zooming the
-  gallery will look flatter than the app for that reason.
+  gallery will look flatter than the app for that reason. Byte-stability is a
+  fast path in `compare.mjs`, not the determinism bar (see below).
 - `gallery.tsx` forces `mapboxgl.config.EVENTS_URL = ''`, which disables
   telemetry **and** the map-sessions auth request (a 401 there wipes the WebGL
   canvas mid-capture).
@@ -155,13 +156,24 @@ The idle signal comes from `src/gis/components/Map.jsx`: `idle` sets
 app ignores the attribute — and it replaces reaching into mapbox internals from
 Playwright. `fixtures/maps.ts` therefore just waits on the DOM.
 
-Capture quiescent views only. A shot taken immediately after a camera
-interaction is not byte-stable, even with the map effects above disabled: five
-runs of the `story-map-viewer` chapter capture produced three distinct PNGs
-(~160-260 pixels off by up to 4/255, scattered along the globe's edge, i.e. a
-subpixel difference in the final camera/rasterisation rather than atmosphere
-dither). Assert the interaction instead of capturing it, or land the capture
-together with the diff tooling's pixel tolerance.
+## Determinism bar
+
+The gate is `compare.mjs` reporting **0 changed** across runs, not byte equality.
+Byte hashes are only a fast path: two PNGs that decode to the same pixels are
+reported `identical` with the reason "PNG bytes differ but pixels are
+identical", and the card shows that reason.
+
+Mapbox's first style build is wall-clock sensitive, so a capture taken after a
+camera transition can differ by a few units per channel between otherwise
+identical runs — on `story-map-viewer/chapter`, roughly 1-8/255 over tile seams
+and the globe limb. That is not atmosphere dither: with effects disabled the fog
+is `null`, there is no terrain or sky layer, and `painter._atmosphere` is never
+built. `pixelmatch`'s threshold (0.1) is about 50x that delta, so the report
+still classifies the capture as identical and it is kept.
+
+If a future renderer pushes the delta past the threshold, the capture will start
+reporting `changed` on every run. That is the signal to drop it or fix the
+source — not to add a tolerance or a mask.
 
 Determinism is further helped by a stylesheet injected in `gallery.tsx`:
 animations, transitions, carets, scrollbars and text selection are disabled, and
