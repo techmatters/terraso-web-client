@@ -1,0 +1,173 @@
+# Screenshot regression test harness
+
+Renders real app components in a minimal Vite "gallery", captures deterministic
+PNGs with Playwright, and stores them under `.screenshots/`. Nothing is compared
+here yet: this branch captures, later work diffs.
+
+Scope of this branch: the harness core plus two areas (`landscape-view`,
+`story-map-viewer`) and a single `desktop` project (1440x900, `deviceScaleFactor:
+1`). Diff/report tooling, CI and the remaining stories are follow-ups.
+
+## Commands
+
+```bash
+# Run both specs. Builds the gallery first (vite build) and serves it with
+# `vite preview --port 4173`; existing servers on that port are reused locally.
+npm run screenshot-regression-test:test
+
+# Build only (also refreshes GraphQL types).
+npm run build:screenshot-regression-test
+
+# Store key overrides (see "Store layout").
+SCREENSHOT_REGRESSION_TEST_RUN=1 npm run screenshot-regression-test:test
+SCREENSHOT_REGRESSION_TEST_STORE=baseline npm run screenshot-regression-test:test
+```
+
+`npx playwright test --config playwright.screenshot-regression-test.config.ts`
+is equivalent; `--project`, `-g`, `--headed` all work as usual.
+
+## Store layout
+
+```
+.screenshots/<storeKey>/<project>/<id>.png
+```
+
+- `<storeKey>` defaults to the git SHA of the working tree, with `-dirty`
+  appended when `git status --porcelain` is non-empty, and `-run<N>` appended
+  when `SCREENSHOT_REGRESSION_TEST_RUN=N`.
+- `SCREENSHOT_REGRESSION_TEST_STORE` replaces the SHA entirely (still gets the
+  `-dirty`/`-run<N>` suffixes), so two checkouts can share a name.
+- `<project>` is the Playwright project (`desktop`); `<id>` is whatever the spec
+  passes to `shot()`, by convention `<story>/<view>`, e.g.
+  `landscape-view/view.png` or `story-map-viewer/chapter.png`.
+- The directory is gitignored: screenshots are build output, not fixtures.
+
+## How the gallery works
+
+- `screenshot-regression-test/index.html` + `main.ts` load `gallery.tsx`. The
+  entry is static so `window.mount` exists before Playwright's `load` event.
+- `gallery.tsx` eagerly globs `./stories/*.story.tsx`, registers every exported
+  function under `<file-base>/<ExportName>` and exposes
+  `window.mount({ story, props })` / `window.unmount()`. Playwright 1.65's
+  built-in `mount` fixture calls `window.mount` after `page.goto(baseURL)`.
+- A story id is therefore `landscape-view/View` for
+  `stories/landscape-view.story.tsx` -> `export const View`.
+- `vite.screenshot-regression-test.config.ts` sets the Vite root to
+  `screenshot-regression-test/`, aliases `terraso-web-client` to `./src`, and
+  swaps `terraso-client-shared/terrasoApi/api` for `fixtures/api.ts`, so stories
+  never reach the network.
+
+## Adding a story
+
+1. Create `screenshot-regression-test/stories/<area>.story.tsx` and export the
+   components to capture:
+
+   ```tsx
+   export const View = () => {
+     const store = useStoryStore(INITIAL_STATE); // fixtures/scenario.ts
+     setApiFixtures({ landscapes: { edges: [] } }); // fixtures/api.ts
+     useVisualReady(); // fixtures/ready.tsx
+     return (
+       <AppWrappers store={store} theme={theme} permissionsRules={rules}>
+         <TheComponent />
+       </AppWrappers>
+     );
+   };
+   ```
+
+2. Feed data through `setApiFixtures` (GraphQL operations keyed by operation
+   name, or `rest` keyed by pathname). Missing fixtures throw with the list of
+   available keys instead of hitting the network.
+3. Signal readiness with `useVisualReady()` for synchronous renders, or
+   `useSelectorReady(state => ...)` when a redux thunk has to resolve first.
+   Mounting a component is not enough: without the signal `shot()` times out.
+4. Add `tests/screenshot-regression-test/<area>.spec.ts`:
+
+   ```ts
+   import {
+     expect,
+     test,
+   } from '../../screenshot-regression-test/fixtures/mapbox';
+   import { shot } from '../../screenshot-regression-test/shot';
+
+   test('landscape view renders', async ({ mount, page }) => {
+     await mount('landscape-view/View');
+     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+     await shot(page, 'landscape-view/view');
+   });
+   ```
+
+5. Prefer assertions on visible text/roles before the capture: a readier page
+   is a more stable screenshot, and it names what the image is supposed to show.
+
+## Mapbox network policy
+
+Screenshots must not depend on the network or a real token:
+
+- `.env.screenshot-regression-test` holds `REACT_APP_MAPBOX_ACCESS_TOKEN=pk…`
+  dummy token; `vite.config` loads it via `envDir`/`mode`.
+- `gallery.tsx` forces `mapboxgl.config.EVENTS_URL = ''`, which disables
+  telemetry **and** the map-sessions auth request (a 401 there wipes the WebGL
+  canvas mid-capture).
+- `fixtures/mapbox.ts` overrides the `context` fixture and installs routes
+  before the first page exists:
+  - `**/*` -> anything not on `baseURL`/`data:`/`blob:`/`about:` is aborted and
+    pushed to `blockedRequests`;
+  - `https://api.mapbox.com/styles/v1/**` -> `public/map/style.json`;
+  - the terrain DEM TileJSON -> `public/map/terrain.png` for every tile;
+  - `https://events.mapbox.com/**` -> aborted;
+  - `**/landscape/*.jpg` -> served from the repo's `public/landscape/`;
+  - `**/map/glyphs/**` -> `fixtures/map/glyphs-0-255.pbf`.
+- `blockedRequests` is asserted empty by an auto fixture on that `test` object,
+  so a spec that accidentally lets a request escape fails without repeating the
+  assertion.
+
+To update the local basemap style, edit
+`screenshot-regression-test/public/map/style.json` (ignored by prettier via
+`.prettierignore`); it is served verbatim, so relative `map/…` URLs resolve
+against the preview server.
+
+## Readiness and settling
+
+`shot()` waits in this order, and each step exists because of a real failure
+mode:
+
+1. `[data-screenshot-regression-test-ready="true"]` — set by
+   `useVisualReady`/`useSelectorReady` after `document.fonts.ready` and two
+   animation frames. 60s cap.
+2. `document.fonts.ready` again in the page, plus two animation frames.
+3. `settle()` (`fixtures/maps.ts`): scroll containers must stop moving
+   (`waitForLayoutStable`) and every mapbox map registered by
+   `fixtures/mapRegistry.ts` must report a loaded style, loaded sources/tiles, a
+   stopped camera — then one confirmation pass, a repaint and two frames
+   (`waitForMapsIdle`). With no map mounted this is a no-op, so non-map stories
+   pay nothing.
+4. Capture until two consecutive frames are byte-identical (4 attempts, 150ms
+   apart), so a late layer or source cannot leave a half-painted map in the
+   store. A capture that never stabilises logs a warning but is still written.
+
+Capture quiescent views only. A shot taken immediately after a camera
+interaction is not bit-stable here: the globe atmosphere is dithered and the
+dithered pixels flip by 1/255 depending on frame timing (~100 pixels along the
+limb, `story-map-viewer` chapter capture). Assert the interaction instead, or
+land the capture together with the diff tooling's pixel tolerance.
+
+The map registry works by replacing `mapboxgl.Map` with a Proxy that records
+constructor calls; don't import `mapbox-gl`'s `Map` directly in a story, or the
+map will not be waited for.
+
+Determinism is further helped by a stylesheet injected in `gallery.tsx`:
+animations, transitions, carets, scrollbars and text selection are disabled, and
+`color-scheme: light` is forced. Prefer that over per-story CSS hacks.
+
+## Notes
+
+- `fixtures/data.ts` has `daysAgo`/`daysAgoISO` helpers for fixtures whose UI
+  prints relative timestamps; the clock is not mocked.
+- `AppWrappers` takes `router` (component) plus `routerProps`, so a story can
+  mount with `router={MemoryRouter}` and
+  `routerProps={{ initialEntries: ['/landscapes/test-landscape'] }}` instead of
+  a real browser history.
+- Port 4173 is hard-coded in the Playwright config; kill a stale
+  `vite preview` before debugging builds, since `reuseExistingServer` will
+  otherwise serve the previous bundle.

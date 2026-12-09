@@ -35,3 +35,10 @@ src/terrasoApi/shared/graphqlSchema
 .sentryclirc
 
 .playwright-cli
+
+# screenshot regression test
+/.screenshots
+/build-screenshot-regression-test
+/report
+/test-results
+/.playwright

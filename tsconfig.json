@@ -23,5 +23,11 @@
       "terraso-web-client/*": ["./src/*"]
     }
   },
-  "include": ["src"]
+  "include": [
+    "src",
+    "screenshot-regression-test",
+    "tests/screenshot-regression-test",
+    "vite.screenshot-regression-test.config.ts",
+    "playwright.screenshot-regression-test.config.ts"
+  ]
 }
