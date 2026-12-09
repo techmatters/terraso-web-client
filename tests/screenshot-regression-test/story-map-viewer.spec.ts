@@ -37,11 +37,11 @@ test('story map viewer renders title, chapters and the map', async ({
   await shot(page, 'story-map-viewer/viewer');
 
   // The outline link scrolls to the chapter and starts its camera transition.
-  // Mapbox's first style build is wall-clock sensitive, so this capture is not
-  // byte-stable across runs (a few units per channel along tile seams and the
-  // globe limb). The determinism bar is `compare.mjs` reporting 0 changed:
-  // pixel-identical images are classified `identical` even when the PNG bytes
-  // differ, and the report shows that reason on the card.
+  // This capture has been observed to differ between runs by a few units per
+  // channel along tile seams and the globe limb (Mapbox's first style build is
+  // wall-clock sensitive). The determinism bar is `compare.mjs` reporting 0
+  // changed: pixel-identical images are classified `identical` even when the
+  // PNG bytes differ, and the report shows that reason on the card.
   await page
     .getByRole('link', { name: 'Where the city meets the watershed' })
     .click();
