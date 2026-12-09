@@ -4,6 +4,8 @@
     "prettier/prettier": true
   },
   "ignoreFiles": [
-     "build/**/*.css"
+     "build/**/*.css",
+     "scripts/screenshot-regression-test/report/*.css",
+     "report/**/*.css"
  ]
 }
