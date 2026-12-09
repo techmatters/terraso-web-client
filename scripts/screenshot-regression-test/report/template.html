@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Screenshot diff</title>
+    <link rel="stylesheet" href="report.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#report">Skip to report</a>
+    <header class="page-header">
+      <div class="header-row">
+        <div class="brand">
+          <h1>Screenshot diff</h1>
+          <p class="runs" id="runs" aria-label="Compared runs"></p>
+        </div>
+        <div class="totals" id="totals" aria-label="Screenshot totals"></div>
+      </div>
+    </header>
+    <main id="report">
+      <div class="toolbar">
+        <div class="filters" id="status-filters" role="group" aria-label="Filter by status"></div>
+        <label class="search"><span class="visually-hidden">Filter by screenshot id</span><input id="search" type="search" placeholder="Filter ids..." autocomplete="off" spellcheck="false" /></label>
+        <button type="button" class="tree-toggle" id="tree-toggle" aria-expanded="false" aria-controls="tree-panel">Contents</button>
+      </div>
+      <p class="keyhint"><kbd>j</kbd>/<kbd>k</kbd> or <kbd>&darr;</kbd>/<kbd>&uarr;</kbd> select &middot; <kbd>Enter</kbd> collapse card &middot; <kbd>1</kbd>&ndash;<kbd>4</kbd> mode for selected &middot; <kbd>h</kbd>/<kbd>l</kbd> adjust slider or opacity &middot; <kbd>f</kbd> filter changed</p>
+      <div class="report-layout">
+        <aside class="sidebar" id="tree-panel" aria-label="Screenshot tree">
+          <div class="tree-title"><span>Contents</span><span class="n" id="tree-total"></span></div>
+          <div id="tree"></div>
+          <p class="tree-empty" id="tree-empty" hidden>No screenshots match this filter.</p>
+        </aside>
+        <div class="content">
+          <p class="empty" id="empty" hidden>No screenshots match this filter.</p>
+          <div id="card-list"></div>
+        </div>
+      </div>
+      <footer id="footer"></footer>
+    </main>
+    <script>window.__MANIFEST__ = "__MANIFEST_JSON__";</script>
+    <script src="report.js"></script>
+  </body>
+</html>
