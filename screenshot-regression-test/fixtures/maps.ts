@@ -15,66 +15,14 @@
  * along with this program. If not, see https://www.gnu.org/licenses/.
  */
 
-// Node-side readiness helpers used by `shot()` and specs. The browser side of
-// the map registry lives in mapRegistry.ts.
+// Node-side settling helpers used by `shot()`. The browser side of map
+// readiness is the `data-map-idle` attribute that `src/gis/components/Map.jsx`
+// maintains on every map container.
 
-import type { ScreenshotRegressionTestMapHandle } from './mapTypes';
 import type { Page } from '@playwright/test';
 
 const MAP_TIMEOUT = 20_000;
 const LAYOUT_TIMEOUT = 5_000;
-
-type MapState = {
-  ready: boolean;
-  style: boolean;
-  loaded: boolean;
-  tiles: boolean;
-  moving: boolean;
-  sources: Record<string, boolean>;
-  error?: string;
-};
-
-const readMapStates = (): MapState[] => {
-  const maps = window.__screenshotRegressionTestMaps;
-  if (!maps || maps.size === 0) {
-    return [];
-  }
-
-  return [...maps].map((map: ScreenshotRegressionTestMapHandle) => {
-    try {
-      const sources = Object.keys(map.getStyle()?.sources ?? {});
-      const sourceStates = Object.fromEntries(
-        sources.map(id => [id, map.isSourceLoaded(id)])
-      );
-      const state = {
-        style: map.isStyleLoaded(),
-        loaded: map.loaded(),
-        tiles: map.areTilesLoaded(),
-        moving: map.isMoving(),
-        sources: sourceStates,
-      };
-      return {
-        ...state,
-        ready:
-          state.style &&
-          state.loaded &&
-          state.tiles &&
-          !state.moving &&
-          Object.values(sourceStates).every(Boolean),
-      };
-    } catch (error) {
-      return {
-        ready: false,
-        style: false,
-        loaded: false,
-        tiles: false,
-        moving: false,
-        sources: {},
-        error: error instanceof Error ? error.message : String(error),
-      };
-    }
-  });
-};
 
 /** Lets the browser paint `count` animation frames (mapbox repaint + tiles). */
 export const waitForFrames = (page: Page, count: number) =>
@@ -94,60 +42,6 @@ export const waitForFrames = (page: Page, count: number) =>
       }),
     count
   );
-
-/**
- * Waits until every map the gallery registered reports a loaded style, no
- * pending tiles/sources and a settled camera. Resolves immediately when no map
- * is mounted (non-map stories).
- */
-export const waitForMapsIdle = async (page: Page, timeout = MAP_TIMEOUT) => {
-  const deadline = Date.now() + timeout;
-  let states = await page.evaluate(readMapStates);
-
-  // A map may be created in the effect that runs immediately after the
-  // readiness flag is set; give registration one short grace period before
-  // deciding this is a map-less story.
-  if (states.length === 0) {
-    await page.waitForTimeout(50);
-    states = await page.evaluate(readMapStates);
-    if (states.length === 0) {
-      return;
-    }
-  }
-
-  while (Date.now() < deadline) {
-    if (states.every(state => state.ready)) {
-      // Sources/layers are added by React effects after the map's own `load`
-      // event; re-check once so a "ready" snapshot taken before those effects
-      // ran cannot end the wait early.
-      await page.waitForTimeout(100);
-      const confirm = await page.evaluate(readMapStates);
-      if (confirm.every(state => state.ready)) {
-        await page.evaluate(() => {
-          window.__screenshotRegressionTestMaps?.forEach(map =>
-            map.triggerRepaint()
-          );
-        });
-        await waitForFrames(page, 2);
-        return;
-      }
-      states = confirm;
-      continue;
-    }
-
-    await page.evaluate(() => {
-      window.__screenshotRegressionTestMaps?.forEach(map =>
-        map.triggerRepaint()
-      );
-    });
-    await page.waitForTimeout(100);
-    states = await page.evaluate(readMapStates);
-  }
-
-  throw new Error(
-    `[screenshot-regression-test] maps did not settle within ${timeout}ms: ${JSON.stringify(states)}`
-  );
-};
 
 /**
  * Waits for scroll positions to stop changing. `scrollIntoView({ behavior:
@@ -198,8 +92,39 @@ export const waitForLayoutStable = async (
   );
 };
 
-/** Full settle: layout/scroll first, then any mounted maps. */
+/**
+ * Full settle: layout/scroll first, then every mounted mapbox map must report
+ * idle. Resolves immediately when no map is mounted (non-map stories).
+ */
 export const settle = async (page: Page) => {
   await waitForLayoutStable(page);
-  await waitForMapsIdle(page);
+
+  try {
+    await page.waitForFunction(
+      () => {
+        const maps = [
+          ...document.querySelectorAll<HTMLElement>('.mapboxgl-map'),
+        ];
+        return (
+          maps.length === 0 ||
+          maps.every(element => element.dataset.mapIdle === 'true')
+        );
+      },
+      undefined,
+      { timeout: MAP_TIMEOUT }
+    );
+  } catch (error) {
+    const mounted = await page.evaluate(
+      () => [...document.querySelectorAll('.mapboxgl-map')].length
+    );
+    throw new Error(
+      `[screenshot-regression-test] ${mounted} mounted map(s) did not report ` +
+        `[data-map-idle] within ${MAP_TIMEOUT}ms ` +
+        `(${error instanceof Error ? error.message : String(error)})`
+    );
+  }
+
+  // Mapbox paints on the frame after `idle`; two frames make sure the last
+  // repaint is on the canvas before the screenshot is taken.
+  await waitForFrames(page, 2);
 };

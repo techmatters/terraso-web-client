@@ -17,8 +17,8 @@
 
 // Public story map viewer. Story id: `story-map-viewer/Viewer`.
 //
-// `StoryMap` builds its own `<Map>`, so the gallery's map registry + `shot()`
-// wait for the map to settle instead.
+// `StoryMap` builds its own `<Map>`, so it cannot render `<MapReady>`; `shot()`
+// waits for the `[data-map-idle]` signal the map publishes instead.
 
 import { useVisualReady } from '../fixtures/ready';
 import { useStoryStore } from '../fixtures/scenario';

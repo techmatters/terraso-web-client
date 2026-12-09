@@ -44,27 +44,6 @@ const APP_PUBLIC_DIR = path.join(screenshotRegressionTestRoot, '..', 'public');
 
 const DEFAULT_ORIGIN = 'http://localhost:4173';
 
-// `Map` adds the mapbox terrain DEM source unless `disableElevation` is set.
-// StoryMap and LandscapeListMap leave the default on, so the DEM TileJSON has
-// to resolve locally. Every tile URL points at one static grayscale PNG: with
-// pitch 0 the flat DEM is invisible, but the source still reports loaded and
-// mapbox never tries to reach api.mapbox.com for a real terrain tile.
-const terrainTilejson = (origin: string) =>
-  JSON.stringify({
-    tilejson: '2.2.0',
-    name: 'screenshot-regression-test offline terrain',
-    tiles: [`${origin}/map/terrain.png?z={z}&x={x}&y={y}`],
-    minzoom: 0,
-    maxzoom: 14,
-    encoding: 'mapbox',
-    scheme: 'xyz',
-  });
-
-const TERRAIN_PATHS = new Set([
-  '/v4/mapbox.mapbox-terrain-dem-v1',
-  '/v4/mapbox.mapbox-terrain-dem-v1.json',
-]);
-
 // Every request that tries to leave localhost. Reset per test.
 export const blockedRequests: string[] = [];
 
@@ -120,17 +99,6 @@ export const test = base.extend<{ blockedRequestsGuard: void }>({
             'access-control-allow-origin': '*',
           },
           body: style,
-        });
-        return;
-      }
-      if (TERRAIN_PATHS.has(pathname)) {
-        await route.fulfill({
-          status: 200,
-          headers: {
-            'content-type': 'application/json',
-            'access-control-allow-origin': '*',
-          },
-          body: terrainTilejson(origin),
         });
         return;
       }

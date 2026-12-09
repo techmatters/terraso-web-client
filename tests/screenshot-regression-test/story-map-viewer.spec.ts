@@ -37,8 +37,10 @@ test('story map viewer renders title, chapters and the map', async ({
   await shot(page, 'story-map-viewer/viewer');
 
   // The outline link scrolls to the chapter and starts its camera transition.
-  // Asserted only: a capture taken right after a camera transition picks up a
-  // ±1/255 difference in the globe's atmosphere dither between runs.
+  // Asserted only: capturing here is not byte-stable even with the map effects
+  // disabled. Five runs produced three distinct PNGs (~160-260 pixels off by up
+  // to 4/255, scattered along the globe's edge), so the capture would be a
+  // permanent false diff.
   await page
     .getByRole('link', { name: 'Where the city meets the watershed' })
     .click();

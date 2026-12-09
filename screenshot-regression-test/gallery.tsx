@@ -23,7 +23,6 @@
 
 import { Component, ComponentType, ReactNode } from 'react';
 import { clearApiFixtures } from './fixtures/api';
-import { clearMapRegistry, installMapRegistry } from './fixtures/mapRegistry';
 import { createRoot, Root } from 'react-dom/client';
 
 import mapboxgl from 'terraso-web-client/gis/mapbox';
@@ -83,10 +82,6 @@ if (mapboxgl.config.EVENTS_URL) {
     writable: true,
   });
 }
-
-// Register every mapbox map the stories create, so `shot()` can wait for a
-// loaded style, sources, tiles and a settled camera before capturing.
-installMapRegistry();
 
 type MountRequest = {
   story: string;
@@ -177,7 +172,6 @@ const mount = async ({ story, props }: MountRequest) => {
   delete document.documentElement.dataset.screenshotRegressionTestReady;
 
   root?.unmount();
-  clearMapRegistry();
   root = createRoot(container);
   root.render(
     <VisualErrorBoundary>
@@ -198,7 +192,6 @@ const mount = async ({ story, props }: MountRequest) => {
 const unmount = () => {
   root?.unmount();
   root = null;
-  clearMapRegistry();
   delete document.documentElement.dataset.screenshotRegressionTestReady;
 };
 
