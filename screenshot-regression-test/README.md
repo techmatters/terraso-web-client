@@ -39,7 +39,7 @@ is equivalent; `--project`, `-g`, `--headed` all work as usual.
   `-dirty`/`-run<N>` suffixes), so two checkouts can share a name.
 - `<project>` is the Playwright project (`desktop`); `<id>` is whatever the spec
   passes to `shot()`, by convention `<story>/<view>`, e.g.
-  `landscape-view/view.png` or `story-map-viewer/chapter.png`.
+  `landscape-view/view.png` or `story-map-viewer/viewer.png`.
 - The directory is gitignored: screenshots are build output, not fixtures.
 
 ## How the gallery works
@@ -106,6 +106,10 @@ Screenshots must not depend on the network or a real token:
 
 - `.env.screenshot-regression-test` holds `REACT_APP_MAPBOX_ACCESS_TOKEN=pk…`
   dummy token; `vite.config` loads it via `envDir`/`mode`.
+- `REACT_APP_MAPBOX_DISABLE_EFFECTS=true` in the same file makes `Map` skip the
+  DEM/terrain source, the `sky` layer and `setFog`; all three animate and
+  dither, so they can never produce a byte-stable capture. Panning/zooming the
+  gallery will look flatter than the app for that reason.
 - `gallery.tsx` forces `mapboxgl.config.EVENTS_URL = ''`, which disables
   telemetry **and** the map-sessions auth request (a 401 there wipes the WebGL
   canvas mid-capture).
@@ -114,10 +118,11 @@ Screenshots must not depend on the network or a real token:
   - `**/*` -> anything not on `baseURL`/`data:`/`blob:`/`about:` is aborted and
     pushed to `blockedRequests`;
   - `https://api.mapbox.com/styles/v1/**` -> `public/map/style.json`;
-  - the terrain DEM TileJSON -> `public/map/terrain.png` for every tile;
   - `https://events.mapbox.com/**` -> aborted;
   - `**/landscape/*.jpg` -> served from the repo's `public/landscape/`;
   - `**/map/glyphs/**` -> `fixtures/map/glyphs-0-255.pbf`.
+- No terrain DEM route is needed: with effects disabled `Map` never adds the
+  `mapbox-dem` source, so nothing asks for a terrain tile.
 - `blockedRequests` is asserted empty by an auto fixture on that `test` object,
   so a spec that accidentally lets a request escape fails without repeating the
   assertion.
@@ -137,24 +142,26 @@ mode:
    animation frames. 60s cap.
 2. `document.fonts.ready` again in the page, plus two animation frames.
 3. `settle()` (`fixtures/maps.ts`): scroll containers must stop moving
-   (`waitForLayoutStable`) and every mapbox map registered by
-   `fixtures/mapRegistry.ts` must report a loaded style, loaded sources/tiles, a
-   stopped camera — then one confirmation pass, a repaint and two frames
-   (`waitForMapsIdle`). With no map mounted this is a no-op, so non-map stories
-   pay nothing.
+   (`waitForLayoutStable`), then every `.mapboxgl-map` element must carry
+   `data-map-idle="true"`, followed by two animation frames. With no map
+   mounted this is a no-op, so non-map stories pay nothing.
 4. Capture until two consecutive frames are byte-identical (4 attempts, 150ms
    apart), so a late layer or source cannot leave a half-painted map in the
    store. A capture that never stabilises logs a warning but is still written.
 
-Capture quiescent views only. A shot taken immediately after a camera
-interaction is not bit-stable here: the globe atmosphere is dithered and the
-dithered pixels flip by 1/255 depending on frame timing (~100 pixels along the
-limb, `story-map-viewer` chapter capture). Assert the interaction instead, or
-land the capture together with the diff tooling's pixel tolerance.
+The idle signal comes from `src/gis/components/Map.jsx`: `idle` sets
+`data-map-idle="true"` on the map container, `movestart`/`sourcedata`/
+`styledata` clear it. That is observability for screenshot/e2e tests only — the
+app ignores the attribute — and it replaces reaching into mapbox internals from
+Playwright. `fixtures/maps.ts` therefore just waits on the DOM.
 
-The map registry works by replacing `mapboxgl.Map` with a Proxy that records
-constructor calls; don't import `mapbox-gl`'s `Map` directly in a story, or the
-map will not be waited for.
+Capture quiescent views only. A shot taken immediately after a camera
+interaction is not byte-stable, even with the map effects above disabled: five
+runs of the `story-map-viewer` chapter capture produced three distinct PNGs
+(~160-260 pixels off by up to 4/255, scattered along the globe's edge, i.e. a
+subpixel difference in the final camera/rasterisation rather than atmosphere
+dither). Assert the interaction instead of capturing it, or land the capture
+together with the diff tooling's pixel tolerance.
 
 Determinism is further helped by a stylesheet injected in `gallery.tsx`:
 animations, transitions, carets, scrollbars and text selection are disabled, and

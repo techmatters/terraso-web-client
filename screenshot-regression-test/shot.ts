@@ -45,7 +45,7 @@ export const shot = async (page: Page, id: string) => {
   await waitForFrames(page, 2);
 
   // Scroll/camera animations and late map sources can still be in flight;
-  // `settle` waits for registered maps and a stable scroll position.
+  // `settle` waits for mounted maps to report idle plus a stable scroll position.
   await settle(page);
 
   const capture = () =>

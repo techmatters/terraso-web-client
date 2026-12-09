@@ -19,7 +19,7 @@
 //
 // API shapes mirror `src/landscape/components/LandscapeView.test.jsx`; the
 // page renders its own map, so readiness is data (useSelectorReady) + the
-// gallery map registry inside `shot()`.
+// `[data-map-idle]` signal inside `shot()`.
 
 import { setApiFixtures } from '../fixtures/api';
 import { useSelectorReady } from '../fixtures/ready';
