@@ -34,6 +34,7 @@ import mapboxgl from 'terraso-web-client/gis/mapbox';
 
 import {
   MAPBOX_ACCESS_TOKEN,
+  MAPBOX_DISABLE_EFFECTS,
   MAPBOX_PROJECTION_DEFAULT,
   MAPBOX_STYLE_DEFAULT,
 } from 'terraso-web-client/config';
@@ -360,34 +361,62 @@ const Map = forwardRef((props, ref) => {
       map.setPadding(padding);
     }
 
+    // Observability for screenshot/e2e tests: publishes whether the map is idle
+    // on the container instead of tests poking at mapbox internals.
+    const container = map.getContainer();
+    const markIdle = () => {
+      container.dataset.mapIdle = 'true';
+    };
+    const markBusy = () => {
+      delete container.dataset.mapIdle;
+    };
+    map.on('idle', markIdle);
+    map.on('movestart', markBusy);
+    map.on('sourcedata', markBusy);
+    map.on('styledata', markBusy);
+
     map.on('load', function () {
-      if (!disableElevation && !map.getSource('mapbox-dem')) {
-        map.addSource('mapbox-dem', MAPBOX_DEM_SOURCE);
-
-        // add the DEM (Digital Elevation Model) source as a terrain layer with exaggerated height
-        map.setTerrain({
-          source: 'mapbox-dem',
-          exaggeration: TERRAIN_EXAGGERATION,
-        });
-      }
-
-      if (disableElevation) {
+      if (MAPBOX_DISABLE_EFFECTS) {
+        // Atmosphere off: terrain, sky and fog all animate and dither between
+        // frames, which makes screenshots unstable.
+        if (map.getLayer('sky')) {
+          map.removeLayer('sky');
+        }
         map.setTerrain();
-      }
+      } else {
+        if (!disableElevation && !map.getSource('mapbox-dem')) {
+          map.addSource('mapbox-dem', MAPBOX_DEM_SOURCE);
 
-      if (!map.getLayer('sky')) {
-        // add a sky layer that will show when the map is highly pitched
-        map.addLayer(MAPBOX_SKY_LAYER);
+          // add the DEM (Digital Elevation Model) source as a terrain layer with exaggerated height
+          map.setTerrain({
+            source: 'mapbox-dem',
+            exaggeration: TERRAIN_EXAGGERATION,
+          });
+        }
+
+        if (disableElevation) {
+          map.setTerrain();
+        }
+
+        if (!map.getLayer('sky')) {
+          // add a sky layer that will show when the map is highly pitched
+          map.addLayer(MAPBOX_SKY_LAYER);
+        }
       }
 
       setMap(map);
     });
 
     map.on('style.load', () => {
-      map.setFog(MAPBOX_FOG);
+      map.setFog(MAPBOX_DISABLE_EFFECTS ? null : MAPBOX_FOG);
     });
 
     return () => {
+      map.off('idle', markIdle);
+      map.off('movestart', markBusy);
+      map.off('sourcedata', markBusy);
+      map.off('styledata', markBusy);
+      delete container.dataset.mapIdle;
       map.remove();
     };
   }, [
