@@ -8,7 +8,7 @@ Scope of this branch: the full story catalogue (`landscape-view`,
 `landscape-list`, `landscape-form`, `visualization`, `story-map-viewer`,
 `story-map-editor`), two Playwright projects (`desktop` at 1440x900 and `mobile`
 at the Pixel 7 viewport, both `deviceScaleFactor: 1`), and the diff/report
-viewer. CI is a follow-up.
+viewer. CI runs it on pull requests (see [CI](#ci)).
 
 ## Commands
 
@@ -112,6 +112,55 @@ palette follows `prefers-color-scheme`.
 inlined as `window.__MANIFEST__`, and nothing is fetched. Serve or copy the whole
 directory to keep those relative paths valid; edit the sources under
 `scripts/screenshot-regression-test/report/`, not the generated copies.
+
+## CI
+
+`.github/workflows/screenshot-regression-test.yml` runs on `pull_request` (any
+base branch) and on manual `workflow_dispatch`. It never gates a pull request:
+`compare.mjs` is never called with `--fail-on-diff`, there is no required check,
+and baseline/comment failures do not fail the run. The job fails only when the
+head suite or the comparison itself breaks.
+
+Permissions are `contents: read` and `pull-requests: write`. A concurrency group
+per PR cancels the previous run when a new push arrives.
+
+### Baseline strategy
+
+Every pull request runs the suite twice:
+
+| Run | Store | Where |
+| --- | --- | --- |
+| baseline (before) | `SCREENSHOT_REGRESSION_TEST_STORE=<merge-base sha>` | detached `git worktree` at `git merge-base origin/<base_ref> HEAD` |
+| head (after) | `SCREENSHOT_REGRESSION_TEST_STORE=<github.sha>` (PR merge commit) | the PR checkout |
+
+There is no cache and no run on `push` to `main`: the baseline is always
+produced by the worktree run, so a report never depends on cache state.
+
+The worktree run does `git worktree add --detach`, `npm ci`,
+`npx playwright install chromium`, then the suite. Its output is copied into
+`.screenshots/<base sha>` in the PR workspace. If the run fails, the merge-base
+does not contain `playwright.screenshot-regression-test.config.ts`, or the
+copied store has no PNG, the report is generated against an empty
+`.screenshots/no-baseline` store and every screenshot is classified `new`; the
+job still succeeds.
+
+`workflow_dispatch` has no base commit, so it always takes the no-baseline path:
+a smoke run that reports every screenshot as new.
+
+### Artifacts and comment
+
+Artifacts are named
+`screenshot-regression-test-<full head sha>-<run id>-<run attempt>` and contain
+`.screenshots/` and `report/`, with 14-day retention. Download the artifact and
+open `report/index.html` to inspect it; the report is static and works from
+`file://`.
+
+On same-repository PRs the workflow builds the comment with
+`scripts/screenshot-regression-test/ci-summary.mjs` and posts or updates a
+single PR comment (matched by the hidden `<!-- screenshot-regression-test -->`
+marker). The comment has the counts, links to the commit and workflow run, and
+a note when there is no baseline. Fork PRs have a read-only token: the suite and
+artifact upload still run, but the comment step is skipped.
 
 ## How the gallery works
 
