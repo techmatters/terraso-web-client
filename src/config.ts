@@ -260,6 +260,11 @@ export const MAPBOX_LANDSCAPE_DIRECTORY_STYLE =
   import.meta.env.REACT_APP_MAPBOX_LANDSCAPE_DIRECTORY_STYLE ||
   MAPBOX_STYLE_DEFAULT;
 
+// Drops terrain, the sky layer and fog. Used by the screenshot regression test:
+// the atmosphere is animated and dithers between otherwise identical frames.
+export const MAPBOX_DISABLE_EFFECTS =
+  import.meta.env.REACT_APP_MAPBOX_DISABLE_EFFECTS === 'true';
+
 export const STORY_MAP_MEDIA_MAX_SIZE = 10000000; // 10 MB
 export const STORY_MAP_FEATURED_IMAGE_RECOMMENDED_DIMENSIONS = {
   width: getNumberEnv(

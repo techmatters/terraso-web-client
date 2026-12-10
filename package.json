@@ -4,7 +4,8 @@
   "version": "0.1.0",
   "private": true,
   "sideEffects": [
-    "src/config.ts"
+    "src/config.ts",
+    "screenshot-regression-test/**"
   ],
   "dependencies": {
     "@emotion/styled": "^11.14.1",
@@ -83,6 +84,7 @@
     "format-css": "npm run lint-css -- --fix",
     "check-modules": "depcheck",
     "build": "npm run generate-types && vite build",
+    "build:screenshot-regression-test": "npm run generate-types && vite build --config vite.screenshot-regression-test.config.ts",
     "build-sentry": "npm run generate-types && vite build && npm run sentry:sourcemaps",
     "build-serve": "vite preview",
     "test": "npm run test:server && npm run test:client",
@@ -97,7 +99,8 @@
     "localization-to-json": "node scripts/localization/transform-to.mjs json",
     "localization-check-missing": "node scripts/localization/missing-check.mjs",
     "sentry:sourcemaps": "sentry-cli sourcemaps inject --org techmatters --project terraso-web-client ./build && sentry-cli sourcemaps upload --org techmatters --project terraso-web-client ./build",
-    "prepare": "husky"
+    "prepare": "husky",
+    "screenshot-regression-test:test": "playwright test --config playwright.screenshot-regression-test.config.ts"
   },
   "browserslist": [
     ">0.2%",
@@ -113,10 +116,12 @@
     "@commitlint/config-conventional": "^20.5.0",
     "@eslint/eslintrc": "^3.3.5",
     "@eslint/js": "^9.39.4",
+    "@fontsource/lato": "^5.3.0",
     "@graphql-codegen/cli": "^6.3.1",
     "@graphql-codegen/client-preset": "^5.3.0",
     "@ianvs/prettier-plugin-sort-imports": "^4.7.1",
     "@parcel/watcher": "^2.5.6",
+    "@playwright/test": "^1.65.2",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.2",
     "@types/geojson": "^7946.0.16",
