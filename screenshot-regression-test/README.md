@@ -1,12 +1,12 @@
 # Screenshot regression test harness
 
 Renders real app components in a minimal Vite "gallery", captures deterministic
-PNGs with Playwright, and stores them under `.screenshots/`. Nothing is compared
-here yet: this branch captures, later work diffs.
+PNGs with Playwright, stores them under `.screenshots/`, and diffs two stores
+into a static report.
 
 Scope of this branch: the harness core plus two areas (`landscape-view`,
-`story-map-viewer`) and a single `desktop` project (1440x900, `deviceScaleFactor:
-1`). Diff/report tooling, CI and the remaining stories are follow-ups.
+`story-map-viewer`), a single `desktop` project (1440x900, `deviceScaleFactor:
+1`) and the diff/report viewer. CI and the remaining stories are follow-ups.
 
 ## Commands
 
@@ -21,6 +21,9 @@ npm run build:screenshot-regression-test
 # Store key overrides (see "Store layout").
 SCREENSHOT_REGRESSION_TEST_RUN=1 npm run screenshot-regression-test:test
 SCREENSHOT_REGRESSION_TEST_STORE=baseline npm run screenshot-regression-test:test
+
+# Diff two stores and write report/ (see "Diffing two stores").
+npm run screenshot-regression-test:compare -- <storeA> <storeB>
 ```
 
 `npx playwright test --config playwright.screenshot-regression-test.config.ts`
@@ -41,6 +44,49 @@ is equivalent; `--project`, `-g`, `--headed` all work as usual.
   passes to `shot()`, by convention `<story>/<view>`, e.g.
   `landscape-view/view.png` or `story-map-viewer/viewer.png`.
 - The directory is gitignored: screenshots are build output, not fixtures.
+
+## Diffing two stores
+
+Capture the same specs twice under different run keys, then compare the stores:
+
+```bash
+SCREENSHOT_REGRESSION_TEST_RUN=1 npm run screenshot-regression-test:test
+SCREENSHOT_REGRESSION_TEST_RUN=2 npm run screenshot-regression-test:test
+npm run screenshot-regression-test:compare -- \
+  .screenshots/$(git rev-parse HEAD)-run1 \
+  .screenshots/$(git rev-parse HEAD)-run2
+```
+
+`compare` writes `report/` (`--out <dir>` to change it) and exits 0 when
+screenshots differ; `--fail-on-diff` exits 1 on any changed, new or removed
+screenshot. Files are compared with sha256 first; only differing bytes are
+decoded with `pngjs` and fed to `pixelmatch` (threshold 0.1), and each changed
+screenshot gets a diff PNG.
+
+```
+report/
+├── index.html      # static shell + inlined manifest
+├── report.css      # viewer styles
+├── report.js       # viewer behaviour
+├── manifest.json   # counts, entries, statuses
+├── images/before/  # before/after PNGs per project
+└── diffs/          # pixelmatch output for changed screenshots
+```
+
+Statuses are `identical`, `changed`, `new` (only in the second store) and
+`missing` (only in the first store, labelled "Removed" in the report).
+
+Each card offers four views (Side-by-side, Slider, Pixel Diff, Fade), collapses,
+and is keyboard-reachable: `j`/`k` or arrows select, `Enter` collapses, `1`-`4`
+switch mode, `h`/`l` move the slider or fade opacity, `f` filters changed. The
+sidebar mirrors the tree and `#<project>/<id>` deep-links one screenshot; the
+palette follows `prefers-color-scheme`.
+
+`index.html` is meant to be opened directly, from `file://` or inside an iframe:
+`report.css` and `report.js` are relative classic scripts, the manifest is
+inlined as `window.__MANIFEST__`, and nothing is fetched. Serve or copy the whole
+directory to keep those relative paths valid; edit the sources under
+`scripts/screenshot-regression-test/report/`, not the generated copies.
 
 ## How the gallery works
 
