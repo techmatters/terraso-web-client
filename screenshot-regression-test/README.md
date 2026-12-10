@@ -118,8 +118,8 @@ directory to keep those relative paths valid; edit the sources under
 `.github/workflows/screenshot-regression-test.yml` runs on `pull_request` (any
 base branch) and on manual `workflow_dispatch`. It never gates a pull request:
 `compare.mjs` is never called with `--fail-on-diff`, there is no required check,
-and baseline/comment failures do not fail the run. The job fails only when the
-head suite or the comparison itself breaks.
+and baseline/deploy/comment failures do not fail the run. The job fails only
+when the head suite or the comparison itself breaks.
 
 Permissions are `contents: read` and `pull-requests: write`. A concurrency group
 per PR cancels the previous run when a new push arrives.
@@ -147,6 +147,92 @@ job still succeeds.
 `workflow_dispatch` has no base commit, so it always takes the no-baseline path:
 a smoke run that reports every screenshot as new.
 
+### Workers Preview deployment
+
+Same-repository pull requests deploy `report/` as a Cloudflare Workers Preview.
+`wrangler preview` creates or updates the `pr-<number>` Preview under the single
+`web-app-screenshot-test` Worker:
+
+```bash
+npx wrangler@4.171.0 preview --name "pr-<number>" --tag "<head sha>" --json
+```
+
+`wrangler.jsonc` at the repository root points `assets.directory` at `./report`;
+the Worker has no script or bindings beyond the empty `previews: {}` block that
+`wrangler preview` requires. The command needs Wrangler >= 4.135.0 (the workflow
+pins 4.171.0).
+
+Each deploy returns two URLs, read defensively from the `--json` output with
+`jq` (`.preview.urls[0]` and `.deployment.urls[0]`, with `.preview.url` /
+`.deployment.url` fallbacks) and a `*.workers.dev` `grep` fallback if the JSON
+shape changes:
+
+- **Preview URL** — stable for the PR, always serving the latest deploy. The
+  comment links it as `Report`.
+- **Deployment URL** — immutable for that commit's deploy. The comment links it
+  as `This deployment`.
+
+Previews are public by default and `workers.dev` responses carry
+`X-Robots-Tag: noindex`.
+
+#### Required secrets
+
+| Secret | Purpose |
+| --- | --- |
+| `CLOUDFLARE_API_TOKEN` | Account-owned API token with the Workers **Editor** role scoped to the individual Worker `web-app-screenshot-test` |
+| `CLOUDFLARE_ACCOUNT_ID` | The Cloudflare account that owns the Worker |
+
+Create the token under **Manage Account -> Account API Tokens** (account-owned;
+the `wrangler login` OAuth flow does not support granular permissions), scoped to
+**Individual Workers -> `web-app-screenshot-test`** with the Workers **Editor**
+role.
+
+Do not reuse a Pages token. Cloudflare Pages permissions are account-wide
+("Cloudflare Pages: Edit") with no per-project filter, so a leaked Pages token
+could touch every Pages project. Workers supports resource-level roles, and a
+token scoped to this Worker can only act on this Worker; account-wide Pages
+tokens do not work here.
+
+Per-Worker token creation has two known rough edges: it may require a Super
+Administrator, and some accounts reject the per-Worker resource type with
+`com.cloudflare.edge.worker.script is not a supported resource type`. If that
+happens, fall back to the Workers product **Editor** role, which is
+account-wide.
+
+#### One-time bootstrap
+
+A per-Worker API token cannot create Workers, so `web-app-screenshot-test` must
+exist before the first Preview deploy. Create it once with an
+admin/product-scoped token (or from the dashboard):
+
+```bash
+CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... npx wrangler@4.171.0 deploy
+```
+
+`wrangler deploy` publishes whatever `report/` contains at the time (an empty
+directory is fine) to the Worker's production URL. The workflow only
+creates/updates Previews; it never touches the production deployment.
+
+#### Preview lifecycle
+
+- Every push to a same-repository PR creates or updates the `pr-<number>`
+  Preview. The Preview URL always serves the latest deploy; each deploy keeps an
+  immutable Deployment URL tagged with the head SHA.
+- Closing or merging the PR runs a `cleanup` job that deletes the Preview with
+  `npx wrangler@4.171.0 preview delete --name "pr-<number>" --skip-confirmation
+  --worker-name web-app-screenshot-test`. It only runs for same-repository PRs
+  and when the token secret exists.
+- Previews also age out automatically: a Worker keeps up to 100 Previews on the
+  free plan (500 paid), and each Preview keeps up to 100 deployments, pruning
+  oldest-first. The explicit delete is hygiene, not a hard requirement.
+- Deploy and cleanup are best-effort (`continue-on-error` / warning-only): a
+  missing token, a Cloudflare outage or an already-deleted Preview never fails
+  the job. Fork PRs never receive the secrets, so they still run the suite and
+  upload the artifact but skip deploy and comment.
+
+The Cloudflare credentials are scoped to the deploy step, so the Playwright
+suite (which runs PR code) never sees them.
+
 ### Artifacts and comment
 
 Artifacts are named
@@ -158,9 +244,11 @@ open `report/index.html` to inspect it; the report is static and works from
 On same-repository PRs the workflow builds the comment with
 `scripts/screenshot-regression-test/ci-summary.mjs` and posts or updates a
 single PR comment (matched by the hidden `<!-- screenshot-regression-test -->`
-marker). The comment has the counts, links to the commit and workflow run, and
-a note when there is no baseline. Fork PRs have a read-only token: the suite and
-artifact upload still run, but the comment step is skipped.
+marker). The comment has the counts, a `Report` link to the hosted Preview and
+a `This deployment` link to the immutable Deployment URL when available, links
+to the commit and workflow run, and a note when there is no baseline. Without a
+report URL it falls back to the artifact sentence. Fork PRs have a read-only
+token: the suite and artifact upload still run, but the comment step is skipped.
 
 ## How the gallery works
 
