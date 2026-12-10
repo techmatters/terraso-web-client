@@ -52,3 +52,16 @@ test('story map viewer renders title, chapters and the map', async ({
   ).toBeVisible();
   await shot(page, 'story-map-viewer/chapter');
 });
+
+test('story map viewer renders a title-only story map', async ({
+  mount,
+  page,
+}) => {
+  await mount('story-map-viewer/TitleOnly');
+
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Stories from the Andes' })
+  ).toBeVisible();
+
+  await shot(page, 'story-map-viewer/title-only');
+});
