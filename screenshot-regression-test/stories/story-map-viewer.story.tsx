@@ -20,6 +20,7 @@
 // `StoryMap` builds its own `<Map>`, so it cannot render `<MapReady>`; `shot()`
 // waits for the `[data-map-idle]` signal the map publishes instead.
 
+import { useMemo } from 'react';
 import { useVisualReady } from '../fixtures/ready';
 import { useStoryStore } from '../fixtures/scenario';
 import {
@@ -106,9 +107,16 @@ const CONFIG: StoryMapConfig = {
   chapters: CHAPTERS,
 };
 
-const StoryMapViewer = () => {
+const NO_CHAPTERS: ChapterConfig[] = [];
+
+const StoryMapViewer = ({
+  chapters = CHAPTERS,
+}: {
+  chapters?: ChapterConfig[];
+}) => {
   const store = useStoryStore();
   useVisualReady();
+  const config = useMemo(() => ({ ...CONFIG, chapters }), [chapters]);
 
   return (
     <AppWrappers
@@ -118,9 +126,12 @@ const StoryMapViewer = () => {
       router={MemoryRouter}
       routerProps={{ initialEntries: ['/'] }}
     >
-      <StoryMap config={CONFIG} />
+      <StoryMap config={config} />
     </AppWrappers>
   );
 };
 
 export const Viewer = StoryMapViewer;
+
+// Title-only story map (added on this branch to demo the "New" report state).
+export const TitleOnly = () => <StoryMapViewer chapters={NO_CHAPTERS} />;
