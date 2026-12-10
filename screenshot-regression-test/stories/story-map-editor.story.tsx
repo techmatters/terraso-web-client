@@ -1,0 +1,190 @@
+/*
+ * Copyright © 2021-2023 Technology Matters
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU Affero General Public License as published
+ * by the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ * GNU Affero General Public License for more details.
+ *
+ * You should have received a copy of the GNU Affero General Public License
+ * along with this program. If not, see https://www.gnu.org/licenses/.
+ */
+
+// Story map editor. Story id: `story-map-editor/Editor`.
+// Desktop only: `playwright.screenshot-regression-test.config.ts` ignores the editor spec on the
+// mobile project (the app replaces the form with a small-screen preview).
+
+import { useVisualReady } from '../fixtures/ready';
+import { useStoryStore } from '../fixtures/scenario';
+import {
+  GLOBE_AFRICA_LOCATION,
+  GLOBE_ANDES_LOCATION,
+  GLOBE_TITLE_LOCATION,
+} from './story-map-globe';
+import { Descendant } from 'slate';
+import {
+  createTestStoryMap,
+  createTestStoryMapConfig,
+} from 'terraso-web-client/tests/data/storyMap';
+
+import AppWrappers from 'terraso-web-client/layout/AppWrappers';
+import rules from 'terraso-web-client/permissions/rules';
+import StoryMapForm from 'terraso-web-client/storyMap/components/StoryMapForm/index';
+import { StoryMapConfigContextProvider } from 'terraso-web-client/storyMap/components/StoryMapForm/storyMapConfigContext';
+import {
+  ChapterConfig,
+  StoryMapConfig,
+} from 'terraso-web-client/storyMap/storyMapTypes';
+
+import theme from 'terraso-web-client/theme';
+
+const text = (value: string): Descendant[] => [
+  {
+    type: 'paragraph',
+    children: [{ text: value }],
+  } as Descendant,
+];
+
+const TITLE_LOCATION = GLOBE_TITLE_LOCATION;
+
+type ChapterOverrides = Partial<Omit<ChapterConfig, 'description'>> & {
+  description?: Descendant[];
+};
+
+const chapter = (overrides: ChapterOverrides): ChapterConfig =>
+  ({
+    id: 'chapter',
+    title: '',
+    description: text(''),
+    alignment: 'left',
+    mediaItems: [],
+    mediaPresentation: 'carousel',
+    ...overrides,
+  }) as unknown as ChapterConfig;
+
+const DEFAULT_CHAPTERS: ChapterConfig[] = [
+  chapter({
+    id: 'chapter-one',
+    title: 'Chapter One',
+    description: text(
+      'A short chapter description that shows the rich text editor in the chapter form.'
+    ),
+    alignment: 'left',
+    location: GLOBE_ANDES_LOCATION,
+  }),
+  chapter({
+    id: 'chapter-two',
+    title: 'Chapter Two',
+    description: text(
+      'This chapter carries an image so the media preview and its controls are visible.'
+    ),
+    alignment: 'right',
+    mediaItems: [
+      {
+        id: 'chapter-two-image',
+        type: 'image/jpeg',
+        signedUrl: '/landscape/urban.jpg',
+        title: 'Urban landscape',
+        altText: 'An aerial view of an urban landscape',
+      },
+    ],
+    location: GLOBE_AFRICA_LOCATION,
+  }),
+  chapter({
+    id: 'chapter-three',
+    title: 'Chapter Three',
+    description: text('A final text-only chapter.'),
+    alignment: 'center',
+  }),
+];
+
+const LONG_DESCRIPTION = [
+  'Long chapter copy is here to exercise wrapping, card height and scrolling in the editor. ',
+  'It keeps going for a few more sentences so the chapter form is taller than the viewport on both desktop and mobile. ',
+  'The map camera should settle on the chapter location before the screenshot is taken, even when the text pushes the layout around.',
+].join('');
+
+const LONG_CHAPTERS: ChapterConfig[] = [
+  chapter({
+    id: 'chapter-long',
+    title: 'A very long chapter title that should wrap across the form card',
+    description: text(LONG_DESCRIPTION),
+    alignment: 'left',
+    location: TITLE_LOCATION,
+  }),
+];
+
+const makeConfig = (
+  title: string,
+  subtitle: string,
+  chapters: ChapterConfig[]
+): StoryMapConfig => ({
+  ...createTestStoryMapConfig(),
+  projection: 'globe',
+  style: '/map/style.json',
+  themeId: 'theme-2',
+  title,
+  subtitle,
+  byline: 'By the Terraso team',
+  chapters,
+  titleTransition: { location: TITLE_LOCATION },
+});
+
+type ScenarioName = 'default' | 'long-content' | 'no-chapters';
+
+type Props = { scenario?: ScenarioName };
+
+// Plain mapping: the harness no longer has `defineScenarios`.
+const SCENARIOS = {
+  default: { scenario: 'default' },
+  'long-content': { scenario: 'long-content' },
+  'no-chapters': { scenario: 'no-chapters' },
+} as const satisfies Record<ScenarioName, Props>;
+
+const CONFIGS: Record<ScenarioName, StoryMapConfig> = {
+  default: makeConfig('Test Story Map', 'Test Subtitle', DEFAULT_CHAPTERS),
+  'long-content': makeConfig(
+    'A very long story map title that wraps in the editor header and title form',
+    'A subtitle that is also deliberately long so the title form grows beyond the usual card height',
+    LONG_CHAPTERS
+  ),
+  'no-chapters': makeConfig(
+    'Story Map Without Chapters',
+    'The sidebar only lists the title',
+    []
+  ),
+};
+
+// `StoryMapForm`/`RightSidebar` expect the normalised form story map
+// (top-level `memberships`), not the GraphQL node that still has
+// `membershipList`.
+const STORY_MAP = { ...createTestStoryMap(), memberships: [] };
+
+const noop = () => Promise.resolve();
+
+const StoryMapEditor = ({ scenario = 'default' }: Props) => {
+  const store = useStoryStore();
+  const current = SCENARIOS[scenario] ?? SCENARIOS.default;
+  const config = CONFIGS[current.scenario];
+
+  useVisualReady();
+
+  return (
+    <AppWrappers store={store} theme={theme} permissionsRules={rules}>
+      <StoryMapConfigContextProvider baseConfig={config} storyMap={STORY_MAP}>
+        <StoryMapForm
+          onPublish={noop}
+          onSaveDraft={noop}
+          autoSaveDebounce={60_000}
+        />
+      </StoryMapConfigContextProvider>
+    </AppWrappers>
+  );
+};
+
+export const Editor = StoryMapEditor;
