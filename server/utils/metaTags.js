@@ -20,11 +20,20 @@ const escape = require('lodash/fp/escape');
 const removeCanonicalLinks = html =>
   html.replace(/<link\b(?=[^>]*\brel=["']canonical["'])[^>]*\/?\s*>/gi, '');
 
-const injectMetaTags = (html, { title, description, image, canonical }) => {
-  const replace = (source, pattern, tag) => source.replace(pattern, () => tag);
-  let result = replace(html, /<title>[^<]*<\/title>/i, `<title>${escape(title)}</title>`);
-  result = replace(result, /<meta(?=[^>]*\bproperty="og:title")[^>]*>/gi,
-    `<meta property="og:title" content="${escape(title)}" data-rh="true"/>`);
+const injectMetaTags = (html, { title, description, image, canonical }, options = {}) => {
+  const { preserveMissing = false, caseSensitive = false, escapeImage = escape } = options;
+  const replace = (source, pattern, tag) => {
+    const matchingPattern = caseSensitive
+      ? new RegExp(pattern.source, pattern.flags.replace('i', ''))
+      : pattern;
+    return source.replace(matchingPattern, () => tag);
+  };
+  let result = html;
+  if (title || !preserveMissing) {
+    result = replace(result, /<title>[^<]*<\/title>/i, `<title>${escape(title)}</title>`);
+    result = replace(result, /<meta(?=[^>]*\bproperty="og:title")[^>]*>/gi,
+      `<meta property="og:title" content="${escape(title)}" data-rh="true"/>`);
+  }
   if (description) {
     result = replace(result, /<meta(?=[^>]*\bname="description")[^>]*>/gi,
       `<meta name="description" content="${escape(description)}" data-rh="true"/>`);
@@ -33,9 +42,12 @@ const injectMetaTags = (html, { title, description, image, canonical }) => {
   }
   if (image) {
     result = replace(result, /<meta(?=[^>]*\bproperty="og:image")[^>]*>/gi,
-      `<meta property="og:image" content="${escape(image)}" data-rh="true"/>`);
+      `<meta property="og:image" content="${escapeImage(image)}" data-rh="true"/>`);
   }
-  return replace(removeCanonicalLinks(result), /<\/head>/i,
+  if (!canonical && preserveMissing) {
+    return result;
+  }
+  return removeCanonicalLinks(result).replace(/<\/head>/i, () =>
     `<link rel="canonical" href="${escape(canonical)}"/></head>`);
 };
 

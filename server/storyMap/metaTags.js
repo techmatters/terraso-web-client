@@ -15,8 +15,7 @@
  * along with this program. If not, see https://www.gnu.org/licenses/.
  */
 
-const escape = require('lodash/fp/escape');
-const { removeCanonicalLinks } = require('../utils/metaTags');
+const { injectMetaTags: injectSharedMetaTags } = require('../utils/metaTags');
 
 // Escapes quotes in URLs (e.g., pre-signed URLs with encoded params) to prevent breaking HTML attributes
 const escapeAttributeValue = str => {
@@ -26,62 +25,10 @@ const escapeAttributeValue = str => {
   return String(str).replace(/"/g, '&quot;').replace(/'/g, '&#039;');
 };
 
-const REGEX = {
-  ogTitle: /<meta(?=[^>]*\bproperty="og:title")[^>]*>/g,
-  ogDescription: /<meta(?=[^>]*\bproperty="og:description")[^>]*>/g,
-  ogImage: /<meta(?=[^>]*\bproperty="og:image")[^>]*>/g,
-  description: /<meta(?=[^>]*\bname="description")[^>]*>/g,
-  title: /<title>[^<]*<\/title>/,
-};
-
-const createReplacer = (regex, template) => value => html =>
-  value ? html.replace(regex, () => template(value)) : html;
-
-const replaceOgTitle = createReplacer(
-  REGEX.ogTitle,
-  title =>
-    `<meta property="og:title" content="${escape(title)}" data-rh="true"/>`
-);
-
-const replaceTitle = createReplacer(
-  REGEX.title,
-  title => `<title>${escape(title)}</title>`
-);
-
-const replaceOgDescription = createReplacer(
-  REGEX.ogDescription,
-  desc =>
-    `<meta property="og:description" content="${escape(desc)}" data-rh="true"/>`
-);
-
-const replaceDescription = createReplacer(
-  REGEX.description,
-  desc => `<meta name="description" content="${escape(desc)}" data-rh="true"/>`
-);
-
-const replaceOgImage = createReplacer(
-  REGEX.ogImage,
-  img =>
-    `<meta property="og:image" content="${escapeAttributeValue(img)}" data-rh="true"/>`
-);
-
-const injectMetaTags = (html, metaTags) => {
-  const { title, description, image, canonical } = metaTags;
-
-  const transformations = [
-    replaceOgTitle(title),
-    replaceTitle(title),
-    replaceOgDescription(description),
-    replaceDescription(description),
-    replaceOgImage(image),
-  ];
-
-  const updated = transformations.reduce((acc, fn) => fn(acc), html);
-  if (!canonical) {
-    return updated;
-  }
-  const link = `<link rel="canonical" href="${escape(canonical)}"/>`;
-  return removeCanonicalLinks(updated).replace(/<\/head>/i, () => `${link}</head>`);
-};
+const injectMetaTags = (html, metaTags) => injectSharedMetaTags(html, metaTags, {
+  preserveMissing: true,
+  caseSensitive: true,
+  escapeImage: escapeAttributeValue,
+});
 
 module.exports = { injectMetaTags };

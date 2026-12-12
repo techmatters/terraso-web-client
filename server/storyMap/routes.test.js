@@ -149,11 +149,10 @@ describe('Story Map Routes - Integration Tests', () => {
     '/tools/story-maps/abcdefghijk/story',
     '/tools/story-maps/abcdefghijk/story/embed',
     '/tools/story-maps/abcdefghijk',
-  ])('returns 404 for a story map ID exceeding the database limit: %s', async url => {
-    global.fetch = jest.fn();
-    const { text } = await request(app).get(url).expect(404);
-    expect(text).toContain(ROOT_SELECTOR);
-    expect(global.fetch).not.toHaveBeenCalled();
+  ])('does not infer absence from an empty result for a long ID: %s', async url => {
+    mockFetch(storyMapLookup([]));
+    await request(app).get(url).expect(200);
+    expect(global.fetch).toHaveBeenCalled();
   });
 
   it.each(['abcdefghij', '😀😀😀😀😀😀😀😀😀😀'])(

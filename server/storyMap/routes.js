@@ -21,7 +21,7 @@ const { fetchStoryMap } = require('./service');
 const { baseUrl } = require('../config');
 const { buildMetaTags } = require('./transformer');
 const { injectMetaTags } = require('./metaTags');
-const { getCachedHtml, serveClientBundle } = require('../utils/clientBundle');
+const { getCachedHtml } = require('../utils/clientBundle');
 const { isSafeSegment, canonicalUrl, withOriginalQuery } = require('../utils/publicUrls');
 
 const router = express.Router();
@@ -32,11 +32,6 @@ const handleStoryMapRequest = async (req, res, next) => {
   try {
     const { storyMapId } = req.params;
     const slug = req.params.slug ?? '';
-
-    // Match the backend StoryMap.story_map_id max length.
-    if (Array.from(storyMapId).length > 10) {
-      return serveClientBundle(res, next, 404);
-    }
 
     const storyMapNode = await fetchStoryMap(storyMapId, slug);
     if (storyMapNode.isPublished !== true) {

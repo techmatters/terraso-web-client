@@ -46,4 +46,11 @@ test('story map metadata preserves replacement characters instead of inserting m
 test('story map metadata retains case-sensitive matching', () => {
   const input = '<head><TITLE>Upper</TITLE><title>Old</title></head>';
   expect(injectStoryMapMetaTags(input, { title: 'New' })).toBe('<head><TITLE>Upper</TITLE><title>New</title></head>');
+  expect(injectMetaTags(input, { title: 'New', canonical: '/page' })).toContain('<title>New</title><title>Old</title>');
+});
+
+test.each([injectMetaTags, injectStoryMapMetaTags])('replaces canonical links and escapes metadata for either injector', inject => {
+  const input = '<head><title>Old</title><meta name="description" content="Old"/><meta property="og:description" content="Old"/><LINK href="old" rel="canonical"><link rel="canonical" href="other"/></HEAD>';
+  const result = inject(input, { title: 'A & B', description: 'A < B', canonical: '/?a=1&b=2' });
+  expect(result).toBe('<head><title>A &amp; B</title><meta name="description" content="A &lt; B" data-rh="true"/><meta property="og:description" content="A &lt; B" data-rh="true"/><link rel="canonical" href="/?a=1&amp;b=2"/></head>');
 });
