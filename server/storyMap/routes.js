@@ -22,16 +22,11 @@ const { baseUrl } = require('../config');
 const { buildMetaTags } = require('./transformer');
 const { injectMetaTags } = require('./metaTags');
 const { getCachedHtml, serveClientBundle } = require('../utils/clientBundle');
+const { isSafeSegment, canonicalUrl, withOriginalQuery } = require('../utils/publicUrls');
 
 const router = express.Router();
 
-// Slugs are Django SlugFields; restrict both segments before constructing URLs.
-const safeSegment = value => /^[a-zA-Z0-9_-]+$/.test(value);
 const storyMapPath = (id, slug) => `/tools/story-maps/${id}/${slug}`;
-const queryString = req => {
-  const index = req.originalUrl.indexOf('?');
-  return index < 0 ? '' : req.originalUrl.slice(index);
-};
 
 const handleStoryMapRequest = async (req, res, next) => {
   try {
@@ -50,20 +45,20 @@ const handleStoryMapRequest = async (req, res, next) => {
     const metaTags = buildMetaTags(storyMapNode);
     const isPublicViewer =
       storyMapNode.slug === slug &&
-      safeSegment(storyMapId) &&
-      (slug === '' || safeSegment(slug)) &&
+      isSafeSegment(storyMapId) &&
+      (slug === '' || isSafeSegment(slug)) &&
       slug !== 'edit' &&
       slug !== 'embed';
 
     if (isPublicViewer) {
       const path = storyMapPath(storyMapId, slug);
       if (req.route.path === '/:storyMapId' && !req.path.endsWith('/')) {
-        return res.redirect(301, path + queryString(req));
+        return res.redirect(301, withOriginalQuery(path, req.originalUrl));
       }
       if (req.path.endsWith('/') && req.route.path === '/:storyMapId/:slug') {
-        return res.redirect(301, path + queryString(req));
+        return res.redirect(301, withOriginalQuery(path, req.originalUrl));
       }
-      metaTags.canonical = `${baseUrl.replace(/\/$/, '')}${path}`;
+      metaTags.canonical = canonicalUrl(baseUrl, path);
     }
 
     const updatedHtml = injectMetaTags(getCachedHtml(), metaTags);

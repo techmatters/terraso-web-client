@@ -103,7 +103,6 @@ export const generateStoryMapUrl = storyMap => {
   return `/tools/story-maps/${storyMapId}/${slug}`;
 };
 
-// Empty-slug legacy maps already end in '/', so edit/embed need no extra separator.
 const generateStoryMapSubpath = (storyMap, suffix) => {
   const url = generateStoryMapUrl(storyMap);
   return `${url}${storyMap.slug === '' ? '' : '/'}${suffix}`;

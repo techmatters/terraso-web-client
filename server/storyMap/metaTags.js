@@ -16,6 +16,7 @@
  */
 
 const escape = require('lodash/fp/escape');
+const { removeCanonicalLinks } = require('../utils/metaTags');
 
 // Escapes quotes in URLs (e.g., pre-signed URLs with encoded params) to prevent breaking HTML attributes
 const escapeAttributeValue = str => {
@@ -31,11 +32,10 @@ const REGEX = {
   ogImage: /<meta(?=[^>]*\bproperty="og:image")[^>]*>/g,
   description: /<meta(?=[^>]*\bname="description")[^>]*>/g,
   title: /<title>[^<]*<\/title>/,
-  canonical: /<link\b(?=[^>]*\brel=["']canonical["'])[^>]*\/?\s*>/gi,
 };
 
 const createReplacer = (regex, template) => value => html =>
-  value ? html.replace(regex, template(value)) : html;
+  value ? html.replace(regex, () => template(value)) : html;
 
 const replaceOgTitle = createReplacer(
   REGEX.ogTitle,
@@ -81,9 +81,7 @@ const injectMetaTags = (html, metaTags) => {
     return updated;
   }
   const link = `<link rel="canonical" href="${escape(canonical)}"/>`;
-  return updated
-    .replace(REGEX.canonical, '')
-    .replace(/<\/head>/i, `${link}</head>`);
+  return removeCanonicalLinks(updated).replace(/<\/head>/i, () => `${link}</head>`);
 };
 
 module.exports = { injectMetaTags };

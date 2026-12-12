@@ -294,6 +294,16 @@ describe('Story Map Routes - Integration Tests', () => {
       expect(text).toContain('https://cdn.example.com/image.jpg');
     });
 
+    it('renders replacement characters literally in published story metadata', async () => {
+      mockFetch(mockStoryMapResponse({ title: 'Cost $&', description: 'Save $&' }));
+      const { text } = await request(app)
+        .get('/tools/story-maps/abc123/my-story')
+        .expect(200);
+      expect(text).toContain('<title>Cost $&amp; | Terraso Story Maps</title>');
+      expect(text).toContain('property="og:title" content="Cost $&amp; | Terraso Story Maps"');
+      expect(text).toContain('name="description" content="Save $&amp;"');
+    });
+
     it('injects meta tags when story map has no featured image', async () => {
       mockFetch(
         mockStoryMapResponse({

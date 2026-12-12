@@ -52,8 +52,6 @@ const fetchStoryMap = async (storyMapId, slug) => {
     }
 
     const result = await response.json();
-    // Older backends may ignore an empty slug filter; verify the exact identity
-    // rather than allowing an ID-only lookup to identify a different map.
     const nodes = result.data?.storyMaps?.edges || [];
     const node = slug === ''
       ? nodes.find(edge => edge.node?.slug === '')?.node

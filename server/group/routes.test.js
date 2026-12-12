@@ -59,7 +59,9 @@ test('uses a group-specific fallback for an empty description', async () => {
 
 test('normalizes a trailing slash only for a verified group', async () => {
   global.fetch = jest.fn().mockResolvedValue(response([group]));
-  await request(app).get('/groups/river/?a=1').expect(301).expect('Location', '/groups/river?a=1');
+  await request(app).get('/groups/river/?x=a%2Fb&x=two').expect(301).expect('Location', '/groups/river?x=a%2Fb&x=two');
+  global.fetch = jest.fn().mockResolvedValue(response([]));
+  await request(app).get('/groups/river/?x=1').expect(200, 'fallback');
 });
 
 test('does not inject metadata for missing, mismatched, ambiguous or partial results', async () => {

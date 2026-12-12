@@ -20,9 +20,9 @@ const config = require('../config');
 const { fetchPublicMetadata } = require('../utils/publicMetadata');
 const { getCachedHtml } = require('../utils/clientBundle');
 const { injectMetaTags } = require('../utils/metaTags');
+const { isSafeSegment, canonicalUrl, withOriginalQuery } = require('../utils/publicUrls');
 
 const router = express.Router();
-const safeSlug = slug => /^[a-zA-Z0-9_-]+$/.test(slug);
 const query = `query LandscapeMetadata($slug: String!) {
   landscapes(slug: $slug) {
     edges { node { slug name description profileImage } }
@@ -31,18 +31,17 @@ const query = `query LandscapeMetadata($slug: String!) {
 
 router.get('/:slug/profile', async (req, res, next) => {
   const { slug } = req.params;
-  if (!safeSlug(slug)) return next();
+  if (!isSafeSegment(slug)) return next();
 
   try {
     const landscape = await fetchPublicMetadata(query, 'landscapes', slug);
     if (!landscape) return next();
 
-    const canonical = `${config.baseUrl.replace(/\/$/, '')}/landscapes/${slug}/profile`;
+    const path = `/landscapes/${slug}/profile`;
     if (req.path.endsWith('/')) {
-      const queryIndex = req.originalUrl.indexOf('?');
-      const search = queryIndex < 0 ? '' : req.originalUrl.slice(queryIndex);
-      return res.redirect(301, `/landscapes/${slug}/profile${search}`);
+      return res.redirect(301, withOriginalQuery(path, req.originalUrl));
     }
+    const canonical = canonicalUrl(config.baseUrl, path);
     return res.send(injectMetaTags(getCachedHtml(), {
       title: `${landscape.name} Profile | Terraso`,
       description: landscape.description?.trim(),

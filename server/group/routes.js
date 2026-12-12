@@ -20,9 +20,9 @@ const config = require('../config');
 const { fetchPublicMetadata } = require('../utils/publicMetadata');
 const { getCachedHtml } = require('../utils/clientBundle');
 const { injectMetaTags } = require('../utils/metaTags');
+const { isSafeSegment, canonicalUrl, withOriginalQuery } = require('../utils/publicUrls');
 
 const router = express.Router();
-const safeSlug = slug => /^[a-zA-Z0-9_-]+$/.test(slug);
 const query = `query GroupMetadata($slug: String!) {
   groups(slug: $slug) {
     edges { node { slug name description } }
@@ -31,18 +31,17 @@ const query = `query GroupMetadata($slug: String!) {
 
 router.get('/:slug', async (req, res, next) => {
   const { slug } = req.params;
-  if (!safeSlug(slug) || slug.toLowerCase() === 'new') return next();
+  if (!isSafeSegment(slug) || slug.toLowerCase() === 'new') return next();
 
   try {
     const group = await fetchPublicMetadata(query, 'groups', slug);
     if (!group) return next();
 
-    const canonical = `${config.baseUrl.replace(/\/$/, '')}/groups/${slug}`;
+    const path = `/groups/${slug}`;
     if (req.path.endsWith('/')) {
-      const queryIndex = req.originalUrl.indexOf('?');
-      const search = queryIndex < 0 ? '' : req.originalUrl.slice(queryIndex);
-      return res.redirect(301, `/groups/${slug}${search}`);
+      return res.redirect(301, withOriginalQuery(path, req.originalUrl));
     }
+    const canonical = canonicalUrl(config.baseUrl, path);
     return res.send(injectMetaTags(getCachedHtml(), {
       title: `${group.name} | Terraso`,
       description: group.description?.trim() || `${group.name} | Terraso`,

@@ -17,6 +17,9 @@
 
 const escape = require('lodash/fp/escape');
 
+const removeCanonicalLinks = html =>
+  html.replace(/<link\b(?=[^>]*\brel=["']canonical["'])[^>]*\/?\s*>/gi, '');
+
 const injectMetaTags = (html, { title, description, image, canonical }) => {
   const replace = (source, pattern, tag) => source.replace(pattern, () => tag);
   let result = replace(html, /<title>[^<]*<\/title>/i, `<title>${escape(title)}</title>`);
@@ -32,8 +35,8 @@ const injectMetaTags = (html, { title, description, image, canonical }) => {
     result = replace(result, /<meta(?=[^>]*\bproperty="og:image")[^>]*>/gi,
       `<meta property="og:image" content="${escape(image)}" data-rh="true"/>`);
   }
-  result = result.replace(/<link\b(?=[^>]*\brel=["']canonical["'])[^>]*\/?\s*>/gi, '');
-  return replace(result, /<\/head>/i, `<link rel="canonical" href="${escape(canonical)}"/></head>`);
+  return replace(removeCanonicalLinks(result), /<\/head>/i,
+    `<link rel="canonical" href="${escape(canonical)}"/></head>`);
 };
 
-module.exports = { injectMetaTags };
+module.exports = { injectMetaTags, removeCanonicalLinks };

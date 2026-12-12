@@ -61,7 +61,9 @@ test('escapes markup and preserves replacement characters in public content', as
 
 test('normalizes the trailing slash only for a verified landscape', async () => {
   global.fetch = jest.fn().mockResolvedValue(response([landscape]));
-  await request(app).get('/landscapes/river/profile/?a=1').expect(301).expect('Location', '/landscapes/river/profile?a=1');
+  await request(app).get('/landscapes/river/profile/?x=a%2Fb&x=two').expect(301).expect('Location', '/landscapes/river/profile?x=a%2Fb&x=two');
+  global.fetch = jest.fn().mockResolvedValue(response([]));
+  await request(app).get('/landscapes/river/profile/?x=1').expect(200, 'fallback');
 });
 
 test('does not inject metadata for missing, mismatched, ambiguous or partial results', async () => {
