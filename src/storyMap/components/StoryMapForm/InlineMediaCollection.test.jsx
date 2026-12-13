@@ -126,6 +126,37 @@ test('inserting beside a collection leaves an editable paragraph between collect
   expect(result).toEqual([insertedCollection, paragraph(), collection]);
 });
 
+test('two sequential insertions preserve a paragraph for typing between collections', async () => {
+  let editor;
+  await render(
+    <Harness
+      value={[paragraph()]}
+      onChange={() => {}}
+      onEditor={e => (editor = e)}
+    />
+  );
+  const insert = () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Insert media collection' })
+    );
+  await act(async () => insert());
+  await act(async () => insert());
+
+  expect(editor.children).toEqual([
+    insertedCollection,
+    paragraph(),
+    insertedCollection,
+    paragraph(),
+  ]);
+  expect(editor.selection).toEqual({
+    anchor: { path: [1, 0], offset: 0 },
+    focus: { path: [1, 0], offset: 0 },
+  });
+  await act(async () => Transforms.insertText(editor, 'between'));
+  expect(editor.children[1]).toEqual(paragraph('between'));
+  expect(editor.selection.anchor).toEqual({ path: [1, 0], offset: 7 });
+});
+
 test('inserting in a nonempty paragraph splits its text', async () => {
   const result = await insertAt([paragraph('beforeafter')], {
     path: [0, 0],
