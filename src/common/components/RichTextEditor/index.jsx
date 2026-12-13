@@ -689,6 +689,10 @@ const RichTextEditor = props => {
     placeholder,
     addContainer,
     containerSx,
+    renderCustomElement,
+    // Slate void elements are atomic nodes, not editable rich text.
+    isCustomVoidElement,
+    customToolbar,
     initialFocused = false,
   } = props;
 
@@ -696,11 +700,16 @@ const RichTextEditor = props => {
   const containerRef = useRef(null);
   const selectionRef = useRef();
   const syncingExternalValueRef = useRef(false);
+  const isCustomVoidElementRef = useRef(isCustomVoidElement);
+  isCustomVoidElementRef.current = isCustomVoidElement;
 
-  const editor = useMemo(
-    () => withInlines(withHistory(withReact(createEditor()))),
-    []
-  );
+  const editor = useMemo(() => {
+    const editor = withInlines(withHistory(withReact(createEditor())));
+    const { isVoid } = editor;
+    editor.isVoid = element =>
+      isCustomVoidElementRef.current?.(element) || isVoid(element);
+    return editor;
+  }, []);
 
   const onChangeWrapper = useCallback(
     nextValue => {
@@ -764,8 +773,11 @@ const RichTextEditor = props => {
   );
 
   const renderElement = useCallback(
-    props => <Element {...props} editable={editable} />,
-    [editable]
+    props =>
+      renderCustomElement?.({ ...props, editable }) ?? (
+        <Element {...props} editable={editable} />
+      ),
+    [editable, renderCustomElement]
   );
 
   const renderPlaceholder = useCallback(
@@ -849,6 +861,7 @@ const RichTextEditor = props => {
                     label={t('common.rich_text_editor_toolbar_bulleted_list')}
                   />
                 </>,
+                ...(customToolbar ? [customToolbar] : []),
               ]}
             />
           )}
