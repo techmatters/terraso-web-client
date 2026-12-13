@@ -16,6 +16,8 @@
  */
 
 import { act, fireEvent, render, screen } from 'terraso-web-client/tests/utils';
+import { Transforms } from 'slate';
+import { useSlateStatic } from 'slate-react';
 
 import RichTextEditor from 'terraso-web-client/common/components/RichTextEditor';
 import {
@@ -34,12 +36,22 @@ jest.mock(
 
 const isCollection = element => element.type === 'media-collection';
 
-const Harness = ({ onChange, onCollectionChange }) => (
+const CaptureEditor = ({ onEditor }) => {
+  onEditor(useSlateStatic());
+  return <InlineMediaToolbar />;
+};
+
+const Harness = ({
+  onChange,
+  onCollectionChange,
+  value,
+  onEditor = () => {},
+}) => (
   <RichTextEditor
-    value={[{ type: 'paragraph', children: [{ text: 'Text' }] }]}
+    value={value || [{ type: 'paragraph', children: [{ text: 'Text' }] }]}
     onChange={onChange}
     isCustomVoidElement={isCollection}
-    customToolbar={<InlineMediaToolbar />}
+    customToolbar={<CaptureEditor onEditor={onEditor} />}
     renderCustomElement={props =>
       isCollection(props.element) ? (
         <InlineMediaCollection
@@ -51,6 +63,89 @@ const Harness = ({ onChange, onCollectionChange }) => (
     }
   />
 );
+
+const paragraph = (text = '', marks = {}) => ({
+  type: 'paragraph',
+  children: [{ text, ...marks }],
+});
+const collection = {
+  type: 'media-collection',
+  collectionId: 'existing',
+  presentation: 'carousel',
+  children: [{ text: '' }],
+};
+
+const insertAt = async (value, point) => {
+  let editor;
+  await render(
+    <Harness value={value} onChange={() => {}} onEditor={e => (editor = e)} />
+  );
+  if (point) {
+    act(() => Transforms.select(editor, point));
+  }
+  await act(async () => {
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Insert media collection' })
+    );
+  });
+  return editor.children;
+};
+
+const insertedCollection = expect.objectContaining({
+  type: 'media-collection',
+  presentation: 'carousel',
+});
+
+test('replaces only the selected empty paragraph, preserving other blank paragraphs', async () => {
+  const result = await insertAt(
+    [paragraph(), paragraph(), paragraph('after'), paragraph()],
+    { path: [1, 0], offset: 0 }
+  );
+  expect(result).toEqual([
+    paragraph(),
+    insertedCollection,
+    paragraph('after'),
+    paragraph(),
+  ]);
+});
+
+test('without a selection replaces the final empty paragraph and leaves a following paragraph', async () => {
+  const result = await insertAt([paragraph('before'), paragraph()]);
+  expect(result).toEqual([
+    paragraph('before'),
+    insertedCollection,
+    paragraph(),
+  ]);
+});
+
+test('inserting beside a collection leaves an editable paragraph between collections', async () => {
+  const result = await insertAt([paragraph(), collection], {
+    path: [0, 0],
+    offset: 0,
+  });
+  expect(result).toEqual([insertedCollection, paragraph(), collection]);
+});
+
+test('inserting in a nonempty paragraph splits its text', async () => {
+  const result = await insertAt([paragraph('beforeafter')], {
+    path: [0, 0],
+    offset: 6,
+  });
+  expect(result).toEqual([
+    paragraph('before'),
+    insertedCollection,
+    paragraph('after'),
+  ]);
+});
+
+test('replacing a formatted empty paragraph does not transfer formatting', async () => {
+  const result = await insertAt([paragraph('', { bold: true })], {
+    path: [0, 0],
+    offset: 0,
+  });
+  expect(result).toEqual([insertedCollection, paragraph()]);
+  expect(result[0].children).toEqual([{ text: '' }]);
+});
 
 test('inserted collection can be updated and deleted; late media updates are ignored', async () => {
   const onChange = jest.fn();

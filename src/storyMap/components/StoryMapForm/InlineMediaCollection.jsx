@@ -17,7 +17,7 @@
 
 import { useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Editor, Path, Transforms } from 'slate';
+import { Editor, Path, Range, Text, Transforms } from 'slate';
 import { ReactEditor, useSlate, useSlateStatic } from 'slate-react';
 import { v4 as uuidv4 } from 'uuid';
 import CollectionsIcon from '@mui/icons-material/Collections';
@@ -36,12 +36,28 @@ export const InlineMediaToolbar = () => {
       Transforms.select(editor, Editor.end(editor, []));
     }
     const collectionId = uuidv4();
-    Transforms.insertNodes(editor, {
+    const collection = {
       type: 'media-collection',
       collectionId,
       presentation: 'carousel',
       children: [{ text: '' }],
-    });
+    };
+    const emptyParagraph =
+      Range.isCollapsed(editor.selection) &&
+      Editor.above(editor, {
+        match: node =>
+          node.type === 'paragraph' &&
+          node.children.every(child => Text.isText(child) && child.text === ''),
+      });
+    if (emptyParagraph) {
+      const [, path] = emptyParagraph;
+      Editor.withoutNormalizing(editor, () => {
+        Transforms.insertNodes(editor, collection, { at: path });
+        Transforms.removeNodes(editor, { at: Path.next(path) });
+      });
+    } else {
+      Transforms.insertNodes(editor, collection);
+    }
     const [, collectionPath] = Editor.nodes(editor, {
       at: [],
       match: node => node.collectionId === collectionId,
