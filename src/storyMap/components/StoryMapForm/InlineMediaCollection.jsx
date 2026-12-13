@@ -49,12 +49,26 @@ export const InlineMediaToolbar = () => {
           node.type === 'paragraph' &&
           node.children.every(child => Text.isText(child) && child.text === ''),
       });
+    let preservedParagraphPath;
     if (emptyParagraph) {
       const [, path] = emptyParagraph;
-      Editor.withoutNormalizing(editor, () => {
-        Transforms.insertNodes(editor, collection, { at: path });
-        Transforms.removeNodes(editor, { at: Path.next(path) });
-      });
+      const previousPath = Path.hasPrevious(path) && Path.previous(path);
+      const previous =
+        previousPath && Editor.hasPath(editor, previousPath)
+          ? Editor.node(editor, previousPath)[0]
+          : null;
+      if (
+        previous?.type === 'media-collection' &&
+        Editor.isVoid(editor, previous)
+      ) {
+        preservedParagraphPath = path;
+        Transforms.insertNodes(editor, collection, { at: Path.next(path) });
+      } else {
+        Editor.withoutNormalizing(editor, () => {
+          Transforms.insertNodes(editor, collection, { at: path });
+          Transforms.removeNodes(editor, { at: Path.next(path) });
+        });
+      }
     } else {
       Transforms.insertNodes(editor, collection);
     }
@@ -73,7 +87,10 @@ export const InlineMediaToolbar = () => {
         { at: nextPath }
       );
     }
-    Transforms.select(editor, Editor.start(editor, nextPath));
+    Transforms.select(
+      editor,
+      Editor.start(editor, preservedParagraphPath || nextPath)
+    );
     ReactEditor.focus(editor);
   };
 
