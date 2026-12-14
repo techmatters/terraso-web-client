@@ -43,6 +43,9 @@ jest.mock('terraso-web-client/storyMap/components/StoryMap', () => props => (
     {props.ChapterComponent && (
       <props.ChapterComponent record={props.config.chapters[0]} />
     )}
+    <output data-testid="persisted-config">
+      {JSON.stringify(props.config)}
+    </output>
   </>
 ));
 jest.mock(
@@ -103,7 +106,45 @@ const savedResponse = configuration => ({
   configuration,
 });
 
-test('reverse completion can overwrite inline media on a completion-ordered mock server', async () => {
+const insertCollection = async () => {
+  await act(async () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Insert media collection' })
+    )
+  );
+};
+
+const addInlineFile = async () => {
+  fireEvent.click(screen.getAllByRole('button', { name: 'Add media' })[1]);
+  fireEvent.click(screen.getByRole('button', { name: 'Select inline file' }));
+  await waitFor(() =>
+    expect(screen.getByRole('button', { name: 'Add media' })).toBeEnabled()
+  );
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Add media' }))
+  );
+};
+
+const expectInlineUpload = body => {
+  const chapter = JSON.parse(body.get('configuration')).chapters[0];
+  const collection = chapter.description.find(
+    node => node.type === 'media-collection'
+  );
+  expect(collection).toEqual(
+    expect.objectContaining({ collectionId: expect.any(String) })
+  );
+  expect(chapter.mediaItems).toEqual([
+    expect.objectContaining({
+      inlineCollectionId: collection.collectionId,
+      contentId: expect.any(String),
+      filename: 'inline.png',
+    }),
+  ]);
+  expect(body.getAll('files')).toHaveLength(1);
+  expect(body.get('files').name).toBe(chapter.mediaItems[0].contentId);
+};
+
+beforeEach(() => {
   api.request.mockReset();
   api.requestGraphQL.mockReset();
   api.requestGraphQL.mockResolvedValue({
@@ -111,6 +152,74 @@ test('reverse completion can overwrite inline media on a completion-ordered mock
   });
   useAnalytics.mockReturnValue({ trackEvent: jest.fn() });
   global.URL.createObjectURL = jest.fn(() => 'blob:mock-url');
+});
+
+test('autosave sends the inserted collection together with its uploaded file', async () => {
+  const pending = deferred();
+  api.request.mockImplementation(() => pending.promise);
+  await render(<StoryMapUpdate />, {
+    account: { currentUser: { data: { id: 'author' } } },
+  });
+  await insertCollection();
+  await addInlineFile();
+  await waitFor(() => expect(api.request).toHaveBeenCalledTimes(1), {
+    timeout: 5000,
+  });
+  expectInlineUpload(api.request.mock.calls[0][0].body);
+});
+
+test.each(['before', 'after'])(
+  'an older in-flight draft response %s adding media preserves the next request’s collection and upload',
+  async timing => {
+    const first = deferred();
+    const second = deferred();
+    api.request
+      .mockImplementationOnce(() => first.promise)
+      .mockImplementationOnce(() => second.promise);
+    await render(<StoryMapUpdate />, {
+      account: { currentUser: { data: { id: 'author' } } },
+    });
+
+    const titleSection = screen.getByRole('region', {
+      name: 'Title for: Story Map Title',
+    });
+    fireEvent.click(
+      within(titleSection).getByRole('heading', { name: config.title })
+    );
+    fireEvent.change(
+      within(titleSection).getByRole('textbox', {
+        name: 'Story map title (Required)',
+      }),
+      { target: { value: 'New title' } }
+    );
+    await waitFor(() => expect(api.request).toHaveBeenCalledTimes(1), {
+      timeout: 5000,
+    });
+    const firstConfig = JSON.parse(
+      api.request.mock.calls[0][0].body.get('configuration')
+    );
+    expect(firstConfig.chapters[0].description).toBe('Hello');
+    await insertCollection();
+    // The node is still buffered, not yet in the config used for saves.
+    expect(
+      JSON.parse(screen.getByTestId('persisted-config').textContent).chapters[0]
+        .description
+    ).toBe('Hello');
+    if (timing === 'after') {
+      await addInlineFile();
+    }
+    await act(async () => first.resolve(savedResponse(firstConfig)));
+    if (timing === 'before') {
+      await addInlineFile();
+    }
+    await waitFor(() => expect(api.request).toHaveBeenCalledTimes(2), {
+      timeout: 5000,
+    });
+    expectInlineUpload(api.request.mock.calls[1][0].body);
+  }
+);
+
+test('reverse completion can overwrite inline media on a completion-ordered mock server', async () => {
   const first = deferred();
   const second = deferred();
   let storedConfig;
@@ -177,6 +286,9 @@ test('reverse completion can overwrite inline media on a completion-ordered mock
   const submitted = JSON.parse(body.get('configuration')).chapters[0];
   const collection = submitted.description.find(
     node => node.type === 'media-collection'
+  );
+  expect(collection).toEqual(
+    expect.objectContaining({ collectionId: expect.any(String) })
   );
   expect(submitted.mediaItems).toEqual([
     expect.objectContaining({
