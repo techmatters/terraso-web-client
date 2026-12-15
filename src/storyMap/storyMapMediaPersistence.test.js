@@ -34,6 +34,7 @@ test('draft and published legacy configurations load into the same media model',
       edges: [
         {
           node: {
+            slug: '',
             configuration: JSON.stringify({
               chapters: [{ media: draftMedia }],
             }),
