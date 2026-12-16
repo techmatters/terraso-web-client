@@ -44,6 +44,7 @@
   --subtle-row: rgba(255, 255, 255, 0.02);
   --shadow-strong: 0 10px 34px rgba(0, 0, 0, 0.35);
   --radius: 14px;
+  --stage-image-max-height: calc(100vh - 200px);
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
@@ -176,8 +177,7 @@ img {
   justify-content: space-between;
   gap: 12px 22px;
   flex-wrap: wrap;
-  max-width: 1440px;
-  margin: 0 auto;
+  width: 100%;
   padding: 13px 24px;
 }
 .brand {
@@ -269,8 +269,6 @@ img {
 
 /* ------------------------------------------------------------------ main */
 main {
-  max-width: 1440px;
-  margin: 0 auto;
   padding: 18px 24px 48px;
 }
 .toolbar {
@@ -400,14 +398,6 @@ kbd {
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
-.tree-title .n {
-  padding: 0 6px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--faint);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
-}
 .tree-project,
 .tree-group {
   margin: 2px 0;
@@ -455,15 +445,6 @@ details[open] > summary > .twist {
   font-family: var(--mono);
   font-size: 11.5px;
   overflow-wrap: anywhere;
-}
-.tree-count {
-  margin-left: auto;
-  padding: 0 5px;
-  border: 1px solid var(--line);
-  border-radius: 999px;
-  color: var(--faint);
-  font-size: 10px;
-  font-variant-numeric: tabular-nums;
 }
 .tree-states {
   margin: 0 0 4px 8px;
@@ -754,8 +735,10 @@ details[open] > summary > .twist {
 .shot {
   display: flex;
   flex-direction: column;
+  width: fit-content;
+  max-width: 100%;
   min-width: 0;
-  margin: 0;
+  margin: 0 auto;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 9px;
@@ -763,9 +746,11 @@ details[open] > summary > .twist {
 }
 .shot img {
   display: block;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   height: auto;
-  max-height: clamp(200px, 52vw, 560px);
+  max-height: var(--stage-image-max-height);
+  margin: 0 auto;
   object-fit: contain;
   background: var(--image-bg);
 }
@@ -797,6 +782,9 @@ details[open] > summary > .twist {
 .slider-frame,
 .fade-frame {
   position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 9px;
@@ -811,9 +799,11 @@ details[open] > summary > .twist {
 .fade-before,
 .fade-after {
   display: block;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   height: auto;
-  max-height: clamp(200px, 52vw, 560px);
+  max-height: var(--stage-image-max-height);
+  margin: 0 auto;
   object-fit: contain;
   background: var(--image-bg);
 }
@@ -824,6 +814,7 @@ details[open] > summary > .twist {
   width: 100%;
   height: 100%;
   max-height: none;
+  margin: 0;
   object-fit: contain;
   pointer-events: none;
 }
@@ -924,6 +915,9 @@ details[open] > summary > .twist {
   right: 8px;
 }
 .diff-frame {
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 9px;
@@ -938,9 +932,10 @@ details[open] > summary > .twist {
 }
 .diff-frame img {
   display: block;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   height: auto;
-  max-height: clamp(200px, 52vw, 560px);
+  max-height: var(--stage-image-max-height);
   object-fit: contain;
   margin: 0 auto;
 }
