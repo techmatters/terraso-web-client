@@ -6,9 +6,9 @@ into a static report.
 
 Scope of this branch: the full story catalogue (`landscape-view`,
 `landscape-list`, `landscape-form`, `visualization`, `story-map-viewer`,
-`story-map-editor`), two Playwright projects (`desktop` at 1440x900 and `mobile`
-at the Pixel 7 viewport, both `deviceScaleFactor: 1`), and the diff/report
-viewer. CI is a follow-up.
+`story-map-editor`, `story-map-update`), two Playwright projects (`desktop` at
+1440x900 and `mobile` at the Pixel 7 viewport, both `deviceScaleFactor: 1`), and
+the diff/report viewer. CI is a follow-up.
 
 ## Commands
 
@@ -54,22 +54,48 @@ retries a failed test once (`retries: 1`) locally and in CI.
 - `desktop`: 1440x900, Chromium with the SwiftShader arguments.
 - `mobile`: the `Pixel 7` descriptor with `deviceScaleFactor: 1`; the descriptor
   sets 2.625, which produced non-deterministic rasters. Same Chromium arguments.
-  `story-map-editor.spec.ts` is ignored on this project: the app renders a
-  small-screen preview instead of the editor form.
+  `story-map-editor.spec.ts` and `story-map-update.spec.ts` are ignored on this
+  project: the app renders a small-screen preview instead of the editor form.
 
 ## Story catalogue
 
 Story ids are `<file-base>/<ExportName>`, e.g. `landscape-view/View` for
 `stories/landscape-view.story.tsx` -> `export const View`.
 
-| Story id | Captures | Projects |
-| --- | --- | --- |
-| `landscape-view/View` | `landscape-view/view` | desktop, mobile |
-| `landscape-list/List` | `landscape-list/list`, `landscape-list/directory` | desktop, mobile |
-| `landscape-form/Form` | `landscape-form/form` | desktop, mobile |
-| `visualization/Visualization` | `visualization/visualization` | desktop, mobile |
-| `story-map-viewer/Viewer` | `story-map-viewer/viewer` | desktop, mobile |
-| `story-map-editor/Editor` | `default`, `chapter-selected`, `add-media`, `preview`, `long-content`, `no-chapters` under `story-map-editor/` | desktop only |
+| Story id                      | Captures                                                                                                                                  | Projects        |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `landscape-view/View`         | `landscape-view/view`                                                                                                                     | desktop, mobile |
+| `landscape-list/List`         | `landscape-list/list`, `landscape-list/directory`                                                                                         | desktop, mobile |
+| `landscape-form/Form`         | `landscape-form/form`                                                                                                                     | desktop, mobile |
+| `visualization/Visualization` | `visualization/visualization`                                                                                                             | desktop, mobile |
+| `story-map-viewer/Viewer`     | `story-map-viewer/viewer`                                                                                                                 | desktop, mobile |
+| `story-map-editor/Editor`     | `default`, `chapter-selected`, `add-media`, `preview`, `long-content`, `no-chapters` under `story-map-editor/`                            | desktop only    |
+| `story-map-update/Flow`       | `creation`, `titled`, `chapter`, `content`, `media`, `dataset`, `alignment`, `preview-title`, `preview-chapter` under `story-map-update/` | desktop only    |
+
+## Stateful fixtures and the story map flow
+
+Static API fixtures are values; a fixture can also be a handler that is called
+and awaited per request, with the result cloned for the caller:
+
+- GraphQL: `(variables) => value | Promise<value>`, keyed by operation name.
+- REST: `(request: { path, body, headers }) => value | Promise<value>`, keyed
+  by pathname. `body` is the `FormData` for uploads (`body.get(...)`,
+  `body.getAll('files')`).
+
+`fixtures/storyMapServer.ts` builds on that with an in-memory story map server
+for the create/edit flow. It keeps story map records keyed by id and slug,
+parses `title`, `publish`, `configuration` and uploaded `files` from FormData,
+replaces referenced media `contentId`s with the uploaded data URLs and records
+uploaded file names/counts. Handled GraphQL operations: `fetchStoryMapForm`,
+`visualizationConfigs`, `dataEntryWithGeojson`, `addMapLayer`. Handled REST
+paths: `/story-map/add/`, `/story-map/update/`, `/shared-data/upload/`.
+
+`stories/story-map-update.story.tsx` starts at `/tools/story-maps/new` with
+`StoryMapNew` and `StoryMapUpdate` on the edit route. The spec types a title,
+lets autosave create the map and navigate to the edit route, then adds a
+chapter, content, two media files, a GeoJSON map layer (served for the map from
+`public/map/flow-points.geojson`), changes alignment and previews the title page
+and chapter.
 
 ## Diffing two stores
 
@@ -157,6 +183,8 @@ directory to keep those relative paths valid; edit the sources under
    between mounts; handler failures and non-structured-cloneable results throw
    with the fixture label and the original error as `cause`. Missing fixtures
    throw with the list of available keys instead of hitting the network.
+   Stateful handler examples live in "Stateful fixtures and the story map
+   flow".
 3. Signal readiness with `useVisualReady()` for synchronous renders, or
    `useSelectorReady(state => ...)` when a redux thunk has to resolve first.
    Mounting a component is not enough: without the signal `shot()` times out.
@@ -184,7 +212,8 @@ directory to keep those relative paths valid; edit the sources under
 Screenshots must not depend on the network or a real token:
 
 - `.env.screenshot-regression-test` holds `REACT_APP_MAPBOX_ACCESS_TOKEN=pk…`
-  dummy token; `vite.config` loads it via `envDir`/`mode`.
+  dummy token shaped as `pk.<base64 JSON>` so both Mapbox GL and the
+  mapbox-sdk geocoder control accept it; `vite.config` loads it via `envDir`/`mode`.
 - `REACT_APP_MAPBOX_DISABLE_EFFECTS=true` in the same file makes `Map` skip the
   DEM/terrain source, the `sky` layer and `setFog`; all three animate and
   dither, so they can never produce a byte-stable capture. Panning/zooming the
