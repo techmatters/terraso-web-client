@@ -15,6 +15,9 @@
  * along with this program. If not, see https://www.gnu.org/licenses/.
  */
 
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect, test } from '../../screenshot-regression-test/fixtures/mapbox';
 import { shot } from '../../screenshot-regression-test/shot';
 import type { Page } from '@playwright/test';
@@ -23,6 +26,19 @@ const STORY_MAP_TITLE = 'River Stories';
 const CHAPTER_TITLE = 'Following the Water';
 const CHAPTER_DESCRIPTION =
   'Communities along the river track water quality from the headwaters to the valley.';
+const MAP_LAYER_TITLE = 'River Monitoring Sites';
+
+const FLOW_GEOJSON = readFileSync(
+  path.resolve(
+    path.dirname(fileURLToPath(import.meta.url)),
+    '..',
+    '..',
+    'screenshot-regression-test',
+    'public',
+    'map',
+    'flow-points.geojson'
+  )
+);
 
 const RIVER_PNG = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAEAAAAAkCAIAAAC2bqvFAAAASUlEQVR42u3PMQ0AIAwAsCnBBja45wUb3GhCESJ2LWlSA411XmshICAgICAgIFAIzJ2tCQgICAgICAhUAiNvawICAgICAgICBR8yh5qmg7EuOQAAAABJRU5ErkJggg==',
@@ -33,30 +49,39 @@ const MEADOW_PNG = Buffer.from(
   'base64'
 );
 
-const FLOW_GEOJSON = JSON.stringify({
-  type: 'FeatureCollection',
-  features: [
-    {
-      type: 'Feature',
-      properties: { name: 'Upper station' },
-      geometry: { type: 'Point', coordinates: [-80.12, 0.82] },
-    },
-    {
-      type: 'Feature',
-      properties: { name: 'Middle station' },
-      geometry: { type: 'Point', coordinates: [-80.05, 0.75] },
-    },
-    {
-      type: 'Feature',
-      properties: { name: 'Lower station' },
-      geometry: { type: 'Point', coordinates: [-79.99, 0.79] },
-    },
-  ],
-});
+type PersistedChapter = {
+  title?: string;
+  description?: unknown;
+  alignment?: string;
+  mediaItems?: Array<Record<string, unknown>>;
+  dataLayerConfigId?: string;
+};
 
-const waitForSave = async (page: Page) => {
-  await expect(page.getByText('Saving…')).toBeVisible();
-  await expect(page.getByText('Draft saved')).toBeVisible({ timeout: 20_000 });
+type PersistedConfiguration = {
+  title?: string;
+  chapters?: PersistedChapter[];
+  dataLayers?: Record<string, Record<string, unknown>>;
+};
+
+type PersistedServerState = {
+  saves: number;
+  records: {
+    storyMap: {
+      title: string;
+      configuration: PersistedConfiguration;
+    } | null;
+    layers: Array<Record<string, unknown>>;
+  };
+};
+
+const saveCount = (page: Page) =>
+  page.evaluate(() => window.__storyMapServer?.saves ?? 0);
+
+const waitForSave = async (page: Page, previousSaves: number) => {
+  await expect
+    .poll(() => saveCount(page), { timeout: 20_000 })
+    .toBeGreaterThan(previousSaves);
+  await expect(page.getByText('Draft saved')).toBeVisible();
 };
 
 const editorHeader = (page: Page) =>
@@ -79,6 +104,7 @@ test('story map create, edit, dataset and preview flow', async ({
   // Creating the story map: the first autosave posts to /story-map/add/ and
   // navigates to the edit route, which loads the saved map via GraphQL.
   await titleInput.fill(STORY_MAP_TITLE);
+  await expect(page).toHaveURL(/\/tools\/story-maps\/[^/]+\/[^/]+\/edit$/);
   await expect(page.getByRole('button', { name: 'Preview draft' })).toBeVisible(
     { timeout: 20_000 }
   );
@@ -86,15 +112,17 @@ test('story map create, edit, dataset and preview flow', async ({
     editorHeader(page).getByRole('heading', { name: STORY_MAP_TITLE })
   ).toBeVisible();
 
+  let saves = await saveCount(page);
   await page.getByRole('button', { name: 'Add new chapter' }).click();
   await expect(
     page.getByRole('region', { name: 'Chapter: Untitled' })
   ).toBeVisible();
-  await waitForSave(page);
+  await waitForSave(page, saves);
   await page.mouse.move(0, 0);
   await shot(page, 'story-map-update/titled');
 
   // Titling the chapter.
+  saves = await saveCount(page);
   const untitledChapter = page.getByRole('region', {
     name: 'Chapter: Untitled',
   });
@@ -107,11 +135,12 @@ test('story map create, edit, dataset and preview flow', async ({
   await expect(
     page.getByRole('region', { name: `Chapter: ${CHAPTER_TITLE}` })
   ).toBeVisible();
-  await waitForSave(page);
+  await waitForSave(page, saves);
   await page.mouse.move(0, 0);
   await shot(page, 'story-map-update/chapter');
 
   // Giving the chapter content.
+  saves = await saveCount(page);
   let chapter = page.getByRole('region', {
     name: `Chapter: ${CHAPTER_TITLE}`,
   });
@@ -121,7 +150,7 @@ test('story map create, edit, dataset and preview flow', async ({
   await editorHeader(page)
     .getByRole('heading', { name: STORY_MAP_TITLE })
     .click();
-  await waitForSave(page);
+  await waitForSave(page, saves);
   await page.mouse.move(0, 0);
   await shot(page, 'story-map-update/content');
 
@@ -131,6 +160,7 @@ test('story map create, edit, dataset and preview flow', async ({
     mimeType: string;
     buffer: Buffer;
   }) => {
+    const savesBefore = await saveCount(page);
     chapter = page.getByRole('region', {
       name: `Chapter: ${CHAPTER_TITLE}`,
     });
@@ -147,7 +177,7 @@ test('story map create, edit, dataset and preview flow', async ({
     await expect(addButton).toBeEnabled();
     await addButton.click();
     await expect(dialog).toBeHidden();
-    await waitForSave(page);
+    await waitForSave(page, savesBefore);
   };
 
   await addMedia({
@@ -179,35 +209,35 @@ test('story map create, edit, dataset and preview flow', async ({
   await layerDialog.locator('input[type="file"]').setInputFiles({
     name: 'flow-points.geojson',
     mimeType: 'application/geo+json',
-    buffer: Buffer.from(FLOW_GEOJSON),
+    buffer: FLOW_GEOJSON,
   });
 
   const createLayerDialog = page
     .getByRole('dialog')
     .filter({ hasText: 'Layer Title' });
   await expect(createLayerDialog).toBeVisible({ timeout: 15_000 });
-  await createLayerDialog
-    .getByLabel(/Layer Title/)
-    .fill('River Monitoring Sites');
+  await createLayerDialog.getByLabel(/Layer Title/).fill(MAP_LAYER_TITLE);
   await createLayerDialog.getByRole('button', { name: 'Square' }).click();
   await createLayerDialog.getByRole('button', { name: 'Next' }).click();
   await expect(createLayerDialog).toBeHidden();
   await expect(layerDialog).toBeHidden();
   await expect(mapDialog.getByText(/Map Layer:/)).toBeVisible();
-  await expect(mapDialog.getByText('River Monitoring Sites')).toBeVisible();
+  await expect(mapDialog.getByText(MAP_LAYER_TITLE)).toBeVisible();
   await page.mouse.move(0, 0);
   await shot(page, 'story-map-update/dataset');
 
+  saves = await saveCount(page);
   await mapDialog.getByRole('button', { name: 'Save Map' }).click();
   await expect(mapDialog).toBeHidden();
-  await waitForSave(page);
+  await waitForSave(page, saves);
 
   // Swapping the chapter alignment.
+  saves = await saveCount(page);
   chapter = page.getByRole('region', {
     name: `Chapter: ${CHAPTER_TITLE}`,
   });
   await chapter.getByRole('button', { name: 'Align Right' }).click();
-  await waitForSave(page);
+  await waitForSave(page, saves);
   await editorHeader(page)
     .getByRole('heading', { name: STORY_MAP_TITLE })
     .click();
@@ -221,7 +251,7 @@ test('story map create, edit, dataset and preview flow', async ({
     name: `Title for: ${STORY_MAP_TITLE}`,
   });
   await expect(previewTitle).toBeVisible();
-  await expect(previewTitle).toHaveCSS('opacity', '0.99');
+  await expect(previewTitle).toHaveAttribute('data-active', 'true');
   await page.mouse.move(0, 0);
   await shot(page, 'story-map-update/preview-title');
 
@@ -230,7 +260,45 @@ test('story map create, edit, dataset and preview flow', async ({
     name: `Chapter: ${CHAPTER_TITLE}`,
   });
   await expect(previewChapter).toBeVisible();
-  await expect(previewChapter).toHaveCSS('opacity', '0.99');
+  await expect(previewChapter).toHaveAttribute('data-active', 'true');
   await page.mouse.move(0, 0);
   await shot(page, 'story-map-update/preview-chapter');
+
+  const persisted = (await page.evaluate(() => ({
+    saves: window.__storyMapServer?.saves ?? 0,
+    records: window.__storyMapServer?.records ?? null,
+  }))) as PersistedServerState | null;
+
+  expect(persisted).not.toBeNull();
+  expect(persisted?.records.storyMap?.title).toBe(STORY_MAP_TITLE);
+  const config = persisted?.records.storyMap?.configuration;
+  expect(config?.title).toBe(STORY_MAP_TITLE);
+  expect(config?.chapters).toHaveLength(1);
+  const persistedChapter = config?.chapters?.[0];
+  expect(persistedChapter?.title).toBe(CHAPTER_TITLE);
+  expect(JSON.stringify(persistedChapter?.description)).toContain(
+    CHAPTER_DESCRIPTION
+  );
+  expect(persistedChapter?.alignment).toBe('right');
+  const mediaItems = persistedChapter?.mediaItems ?? [];
+  expect(mediaItems).toHaveLength(2);
+  for (const media of mediaItems) {
+    expect(media.contentId).toBeUndefined();
+    expect(media.url).toMatch(/^data:image\/png;base64,/);
+    expect(media.signedUrl).toMatch(/^data:image\/png;base64,/);
+  }
+  const dataLayerConfigId = persistedChapter?.dataLayerConfigId;
+  expect(dataLayerConfigId).toBeTruthy();
+  const dataLayers = config?.dataLayers ?? {};
+  expect(Object.keys(dataLayers)).toEqual([dataLayerConfigId]);
+  const layer = dataLayerConfigId ? dataLayers[dataLayerConfigId] : undefined;
+  expect(layer?.title).toBe(MAP_LAYER_TITLE);
+  expect(layer?.visualizeConfig).toMatchObject({ shape: 'square' });
+  expect(layer?.geojsonSignedUrl).toMatch(/^data:application\/geo\+json,/);
+  expect(layer?.dataEntry).toMatchObject({ name: 'flow-points' });
+  expect(persisted?.records.layers).toHaveLength(1);
+  expect(persisted?.records.layers[0]).toMatchObject({
+    id: dataLayerConfigId,
+    title: MAP_LAYER_TITLE,
+  });
 });
