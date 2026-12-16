@@ -18,13 +18,31 @@
 // Replaces `terraso-client-shared/terrasoApi/api` in the screenshot gallery
 // (vite.screenshot-regression-test.config.ts aliases it here), so stories never touch the network.
 //
-// Fixtures are keyed by GraphQL operation name and hold the top-level `data`
-// object the real API would resolve to, e.g. `{ StoryMapForm: { storyMap } }`.
-// Plain REST calls use the optional `rest` map keyed by pathname.
+// Fixtures are keyed by GraphQL operation name and hold either the top-level
+// `data` object the real API would resolve to, e.g. `{ StoryMapForm: { storyMap } }`,
+// or a handler `(variables) => value | Promise<value>` for stateful scenarios.
+// Plain REST calls use the optional `rest` map keyed by pathname, holding either
+// a static value or a handler `(request: { path, body, headers }) => value | Promise<value>`
+// (inspect `body` with `body.get(...)` when it is `FormData`).
+// Handlers are invoked, awaited, and their result is cloned; static values are cloned unchanged.
 // See screenshot-regression-test/README.md.
 
+export type GraphQLVariables = Record<string, unknown>;
+
+export type GraphQLHandler = (
+  variables: GraphQLVariables | undefined
+) => unknown | Promise<unknown>;
+
+export type RestRequest = {
+  path: string;
+  body?: unknown;
+  headers?: Record<string, string>;
+};
+
+export type RestHandler = (request: RestRequest) => unknown | Promise<unknown>;
+
 export type ApiFixtures = {
-  rest?: Record<string, unknown>;
+  rest?: Record<string, RestHandler | unknown>;
   [operation: string]: unknown;
 };
 
@@ -55,8 +73,15 @@ export const operationName = (query: unknown) => {
 
 // The real requestGraphQL resolves to a fresh JSON object per call; clone so a
 // story mutating a fixture (redux/importer code does) cannot leak into the next
-// mount of the same story.
+// mount of the same story. Handlers run first and only their result is cloned.
 const clone = <T>(value: T): T => structuredClone(value);
+
+const resolve = async (fixture: unknown, argument: unknown): Promise<unknown> =>
+  clone(
+    typeof fixture === 'function'
+      ? await (fixture as (argument: unknown) => unknown)(argument)
+      : fixture
+  );
 
 const pathname = (requestPath: string) => {
   try {
@@ -75,7 +100,7 @@ const available = () =>
 
 export const requestGraphQL = async (
   query: unknown,
-  _variables?: unknown
+  variables?: GraphQLVariables
 ): Promise<Record<string, unknown>> => {
   const operation = operationName(query);
 
@@ -87,16 +112,17 @@ export const requestGraphQL = async (
     );
   }
 
-  return clone(fixtures[operation]) as Record<string, unknown>;
+  return (await resolve(fixtures[operation], variables)) as Record<
+    string,
+    unknown
+  >;
 };
 
 export const request = async ({
   path,
-}: {
-  path: string;
-  body?: unknown;
-  headers?: Record<string, string>;
-}): Promise<unknown> => {
+  body,
+  headers,
+}: RestRequest): Promise<unknown> => {
   const key = pathname(path);
   const rest = fixtures.rest ?? {};
 
@@ -109,5 +135,5 @@ export const request = async ({
     );
   }
 
-  return clone(rest[key]);
+  return resolve(rest[key], { path, body, headers });
 };
