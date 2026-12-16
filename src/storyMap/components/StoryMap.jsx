@@ -78,6 +78,7 @@ const Chapter = ({ record, active, themeId }) => {
   return (
     <Box
       component="section"
+      data-active={active ? 'true' : 'false'}
       aria-label={t('storyMap.view_chapter_label', { title: record.title })}
       className={className}
       sx={({ breakpoints }) => ({
@@ -135,6 +136,7 @@ const Title = props => {
   return (
     <Box
       component="section"
+      data-active={active ? 'true' : 'false'}
       aria-label={t('storyMap.view_title_label', { title: config.title })}
       className="step-container title fully"
       sx={({ breakpoints }) => ({
