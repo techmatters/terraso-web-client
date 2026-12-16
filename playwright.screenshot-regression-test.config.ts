@@ -70,8 +70,12 @@ export default defineConfig({
           ],
         },
       },
-      // The editor replaces the form with a small-screen preview on mobile.
-      testIgnore: '**/story-map-editor.spec.ts',
+      // The editor replaces the form with a small-screen preview on mobile;
+      // the create/edit flow is desktop only for the same reason.
+      testIgnore: [
+        '**/story-map-editor.spec.ts',
+        '**/story-map-update.spec.ts',
+      ],
     },
   ],
   webServer: {
