@@ -159,9 +159,6 @@
       totalBadge('new', totals.new) +
       totalBadge('missing', totals.missing) +
       totalBadge('identical', totals.identical);
-    document.getElementById('tree-total').textContent = String(
-      manifest.totalScreenshots
-    );
     document.getElementById('footer').textContent =
       'Before ' +
       before.label +
@@ -549,8 +546,6 @@
             return (
               '<details class="tree-group" open><summary><span class="twist" aria-hidden="true"></span><span class="tree-name">' +
               esc(group.name) +
-              '</span><span class="tree-count">' +
-              group.cards.length +
               '</span></summary><div class="tree-states">' +
               links +
               '</div></details>'
@@ -560,8 +555,6 @@
         return (
           '<details class="tree-project" open><summary><span class="twist" aria-hidden="true"></span><span class="tree-name">' +
           esc(project.name) +
-          '</span><span class="tree-count">' +
-          project.cards.length +
           '</span></summary>' +
           groups +
           '</details>'
@@ -610,11 +603,9 @@
   function collectTree() {
     model.forEach(function (project, projectIndex) {
       project.treeEl = treeEl.children[projectIndex];
-      project.treeCountEl = project.treeEl.querySelector('.tree-count');
       var groupEls = project.treeEl.querySelectorAll('.tree-group');
       project.groups.forEach(function (group, groupIndex) {
         group.treeEl = groupEls[groupIndex];
-        group.treeCountEl = group.treeEl.querySelector('.tree-count');
         var links = group.treeEl.querySelectorAll('[data-tree-key]');
         group.cards.forEach(function (card, cardIndex) {
           card.treeLink = links[cardIndex];
@@ -923,13 +914,11 @@
         });
         if (group.treeEl) {
           group.treeEl.hidden = groupVisible === 0;
-          group.treeCountEl.textContent = String(groupVisible);
         }
         projectVisible += groupVisible;
       });
       if (project.treeEl) {
         project.treeEl.hidden = projectVisible === 0;
-        project.treeCountEl.textContent = String(projectVisible);
       }
       if (project.el) {
         project.el.hidden = projectVisible === 0;
