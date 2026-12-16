@@ -44,7 +44,10 @@
   --subtle-row: rgba(255, 255, 255, 0.02);
   --shadow-strong: 0 10px 34px rgba(0, 0, 0, 0.35);
   --radius: 14px;
-  --stage-image-max-height: calc(100vh - 200px);
+  --stage-image-max-height: clamp(120px, calc(100vh - 315px), 1200px);
+  --stage-image-max-height: clamp(120px, calc(100dvh - 315px), 1200px);
+  --stage-image-max-height-fade: clamp(120px, calc(100vh - 347px), 1168px);
+  --stage-image-max-height-fade: clamp(120px, calc(100dvh - 347px), 1168px);
   --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
@@ -764,6 +767,7 @@ details[open] > summary > .twist {
   text-transform: uppercase;
 }
 .shot.placeholder {
+  width: 100%;
   align-items: center;
   justify-content: center;
   min-height: 180px;
@@ -864,6 +868,9 @@ details[open] > summary > .twist {
 }
 .slider-frame.dragging {
   cursor: ew-resize;
+}
+.stage-fade {
+  --stage-image-max-height: var(--stage-image-max-height-fade);
 }
 .fade-controls {
   display: none;
@@ -977,8 +984,9 @@ footer {
   .sidebar {
     display: block;
     position: sticky;
-    top: 86px;
-    max-height: calc(100vh - 102px);
+    top: calc(var(--header-height, 78px) + 16px);
+    max-height: calc(100vh - var(--header-height, 78px) - 32px);
+    max-height: calc(100dvh - var(--header-height, 78px) - 32px);
     margin: 0;
     overflow: auto;
   }
@@ -1021,6 +1029,12 @@ footer {
 }
 
 @media (max-width: 999px) {
+  :root {
+    --stage-image-max-height: clamp(120px, calc(100vh - 405px), 1200px);
+    --stage-image-max-height: clamp(120px, calc(100dvh - 405px), 1200px);
+    --stage-image-max-height-fade: clamp(120px, calc(100vh - 437px), 1168px);
+    --stage-image-max-height-fade: clamp(120px, calc(100dvh - 437px), 1168px);
+  }
   .tree-toggle {
     display: inline-flex;
   }
