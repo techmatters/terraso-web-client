@@ -248,6 +248,18 @@
       : '';
   }
 
+  function dimensionsChanged(entry) {
+    return entry.widthA !== entry.widthB || entry.heightA !== entry.heightB;
+  }
+
+  function dimensionsChangedReason(entry) {
+    return (
+      'Image dimensions changed' +
+      (entry.reason ? ' (' + entry.reason + ')' : '') +
+      '; use Side by side.'
+    );
+  }
+
   function shotHtml(side, entry, project) {
     var src = side === 'before' ? entry.before : entry.after;
     var label = side === 'before' ? 'Before' : 'After';
@@ -289,6 +301,9 @@
         'Slider',
         'Needs both a before and an after image.'
       );
+    }
+    if (dimensionsChanged(entry)) {
+      return placeholderHtml('Slider', dimensionsChangedReason(entry));
     }
     var key = project + '/' + entry.id;
     return (
@@ -341,6 +356,9 @@
     if (!entry.before || !entry.after) {
       return placeholderHtml('Fade', 'Needs both a before and an after image.');
     }
+    if (dimensionsChanged(entry)) {
+      return placeholderHtml('Fade', dimensionsChangedReason(entry));
+    }
     var key = project + '/' + entry.id;
     return (
       '<div class="fade-frame">' +
@@ -365,7 +383,11 @@
   }
 
   function fadeControlsHtml(card) {
-    if (!card.entry.before || !card.entry.after) {
+    if (
+      !card.entry.before ||
+      !card.entry.after ||
+      dimensionsChanged(card.entry)
+    ) {
       return '';
     }
     // The range itself is created on demand by ensureFadeControls, so a
@@ -1020,7 +1042,26 @@
 
   // --------------------------------------------------------------- init
 
+  function updateHeaderHeight() {
+    var header = document.querySelector('.page-header');
+    if (!header) {
+      return;
+    }
+    document.documentElement.style.setProperty(
+      '--header-height',
+      Math.ceil(header.getBoundingClientRect().height) + 'px'
+    );
+  }
+
   renderShell();
+  updateHeaderHeight();
+  window.addEventListener('resize', updateHeaderHeight);
+  if (window.ResizeObserver) {
+    var headerEl = document.querySelector('.page-header');
+    if (headerEl) {
+      new ResizeObserver(updateHeaderHeight).observe(headerEl);
+    }
+  }
   model = buildModel();
   renderFilters();
   renderList();
