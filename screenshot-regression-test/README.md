@@ -24,7 +24,8 @@ SCREENSHOT_REGRESSION_TEST_STORE=baseline npm run screenshot-regression-test:tes
 ```
 
 `npx playwright test --config playwright.screenshot-regression-test.config.ts`
-is equivalent; `--project`, `-g`, `--headed` all work as usual.
+is equivalent; `--project`, `-g`, `--headed` all work as usual. Playwright
+retries a failed test once (`retries: 1`) locally and in CI.
 
 ## Store layout
 
@@ -64,7 +65,7 @@ is equivalent; `--project`, `-g`, `--headed` all work as usual.
 
    ```tsx
    export const View = () => {
-     const store = useStoryStore(INITIAL_STATE); // fixtures/scenario.ts
+     const store = useStoryStore(INITIAL_STATE); // store hook from fixtures/scenario.ts
      setApiFixtures({ landscapes: { edges: [] } }); // fixtures/api.ts
      useVisualReady(); // fixtures/ready.tsx
      return (
@@ -76,8 +77,16 @@ is equivalent; `--project`, `-g`, `--headed` all work as usual.
    ```
 
 2. Feed data through `setApiFixtures` (GraphQL operations keyed by operation
-   name, or `rest` keyed by pathname). Missing fixtures throw with the list of
-   available keys instead of hitting the network.
+   name, or `rest` keyed by pathname). Values are static JSON (`JsonValue`) or
+   handlers: `(variables) => value | Promise<value>` for GraphQL, and
+   `(request: { path, body, headers }) => value | Promise<value>` for REST
+   (`body` is `FormData` for uploads, inspect with `body.get(...)`). Handler
+   types are checked, so a wrong signature is a TypeScript error. Handlers are
+   invoked and awaited per request, then their result is cloned with
+   `structuredClone` (static values are cloned too) so mutations cannot leak
+   between mounts; handler failures and non-structured-cloneable results throw
+   with the fixture label and the original error as `cause`. Missing fixtures
+   throw with the list of available keys instead of hitting the network.
 3. Signal readiness with `useVisualReady()` for synchronous renders, or
    `useSelectorReady(state => ...)` when a redux thunk has to resolve first.
    Mounting a component is not enough: without the signal `shot()` times out.
@@ -155,6 +164,11 @@ The idle signal comes from `src/gis/components/Map.jsx`: `idle` sets
 `styledata` clear it. That is observability for screenshot/e2e tests only — the
 app ignores the attribute — and it replaces reaching into mapbox internals from
 Playwright. `fixtures/maps.ts` therefore just waits on the DOM.
+
+The story map viewer similarly marks the active title/chapter `section` in
+`src/storyMap/components/StoryMap.jsx` with `data-active="true"`/`"false"`
+alongside its opacity styling, so specs can assert the active step without
+parsing CSS. It is test metadata only and the app ignores it.
 
 ## Determinism bar
 
