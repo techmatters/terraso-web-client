@@ -21,14 +21,14 @@
 // (chapters, media, map layer, alignment and preview) runs against the
 // in-memory fixture server (`fixtures/storyMapServer.ts`).
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { setApiFixtures } from '../fixtures/api';
 import { useVisualReady } from '../fixtures/ready';
 import { useStoryStore } from '../fixtures/scenario';
 import { createStoryMapServer } from '../fixtures/storyMapServer';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { initialState as accountInitialState } from 'terraso-client-shared/account/accountSlice';
-import { AppState } from 'terraso-web-client/terrasoApi/store';
+import { AppState, useSelector } from 'terraso-web-client/terrasoApi/store';
 
 import AppWrappers from 'terraso-web-client/layout/AppWrappers';
 import rules from 'terraso-web-client/permissions/rules';
@@ -36,6 +36,20 @@ import StoryMapNew from 'terraso-web-client/storyMap/components/StoryMapNew';
 import StoryMapUpdate from 'terraso-web-client/storyMap/components/StoryMapUpdate';
 
 import theme from 'terraso-web-client/theme';
+
+const FlowReadiness = () => {
+  const location = useLocation();
+  const formData = useSelector(state => state.storyMap.form.data);
+  const ready =
+    location.pathname === '/tools/story-maps/new' || Boolean(formData);
+  useEffect(() => {
+    if (window.location.pathname !== location.pathname) {
+      window.history.replaceState(null, '', location.pathname);
+    }
+  }, [location.pathname]);
+  useVisualReady(ready);
+  return null;
+};
 
 const StoryMapUpdateFlow = () => {
   const [server] = useState(() => createStoryMapServer());
@@ -47,7 +61,15 @@ const StoryMapUpdateFlow = () => {
     },
   } as unknown as Partial<AppState>);
   setApiFixtures(server.handlers);
-  useVisualReady();
+
+  useEffect(() => {
+    window.__storyMapServer = server;
+    return () => {
+      if (window.__storyMapServer === server) {
+        delete window.__storyMapServer;
+      }
+    };
+  }, [server]);
 
   return (
     <AppWrappers
@@ -57,6 +79,7 @@ const StoryMapUpdateFlow = () => {
       router={MemoryRouter}
       routerProps={{ initialEntries: ['/tools/story-maps/new'] }}
     >
+      <FlowReadiness />
       <Routes>
         <Route path="/tools/story-maps/new" element={<StoryMapNew />} />
         <Route

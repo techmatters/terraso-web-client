@@ -82,20 +82,27 @@ and awaited per request, with the result cloned for the caller:
   by pathname. `body` is the `FormData` for uploads (`body.get(...)`,
   `body.getAll('files')`).
 
-`fixtures/storyMapServer.ts` builds on that with an in-memory story map server
-for the create/edit flow. It keeps story map records keyed by id and slug,
-parses `title`, `publish`, `configuration` and uploaded `files` from FormData,
-replaces referenced media `contentId`s with the uploaded data URLs and records
-uploaded file names/counts. Handled GraphQL operations: `fetchStoryMapForm`,
-`visualizationConfigs`, `dataEntryWithGeojson`, `addMapLayer`. Handled REST
-paths: `/story-map/add/`, `/story-map/update/`, `/shared-data/upload/`.
+`fixtures/storyMapServer.ts` builds on that with a minimal in-memory story map
+server for the create/edit flow. It models only the current story map and its
+map layers: parses `title`, `configuration` and uploaded `files` from FormData,
+replaces referenced media `contentId`s with the uploaded data URLs in `url` and
+`signedUrl`, and returns the REST and GraphQL response shapes the flow expects.
+Handled GraphQL operations: `fetchStoryMapForm`, `visualizationConfigs`,
+`dataEntryWithGeojson`, `addMapLayer`. Handled REST paths: `/story-map/add/`,
+`/story-map/update/`, `/shared-data/upload/`. The server is exposed as
+`window.__storyMapServer` (`saves` counter and `records`) so the spec can wait
+for autosave requests instead of the transient saving label and assert the
+persisted configuration.
 
 `stories/story-map-update.story.tsx` starts at `/tools/story-maps/new` with
 `StoryMapNew` and `StoryMapUpdate` on the edit route. The spec types a title,
 lets autosave create the map and navigate to the edit route, then adds a
-chapter, content, two media files, a GeoJSON map layer (served for the map from
-`public/map/flow-points.geojson`), changes alignment and previews the title page
-and chapter.
+chapter, content, two media files, a GeoJSON map layer, changes alignment and
+previews the title page and chapter. `public/map/flow-points.geojson` is the
+single GeoJSON source: the spec uploads its bytes, the server stores the
+uploaded text for `dataEntryWithGeojson`, and the saved layer's
+`geojsonSignedUrl` is a `data:application/geo+json,...` URL derived from that
+text.
 
 ## Diffing two stores
 
