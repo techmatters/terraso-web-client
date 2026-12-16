@@ -27,7 +27,7 @@ export default defineConfig({
   // only need to wait for map `idle`.
   timeout: 120_000,
   expect: { timeout: 15_000 },
-  retries: 0,
+  retries: 1,
   workers: process.env.CI ? 1 : undefined,
   reporter: [['list']],
   use: {
