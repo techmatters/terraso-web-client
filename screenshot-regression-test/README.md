@@ -4,15 +4,18 @@ Renders real app components in a minimal Vite "gallery", captures deterministic
 PNGs with Playwright, stores them under `.screenshots/`, and diffs two stores
 into a static report.
 
-Scope of this branch: the harness core plus two areas (`landscape-view`,
-`story-map-viewer`), a single `desktop` project (1440x900, `deviceScaleFactor:
-1`) and the diff/report viewer. CI and the remaining stories are follow-ups.
+Scope of this branch: the full story catalogue (`landscape-view`,
+`landscape-list`, `landscape-form`, `visualization`, `story-map-viewer`,
+`story-map-editor`, `story-map-update`), two Playwright projects (`desktop` at
+1440x900 and `mobile` at the Pixel 7 viewport, both `deviceScaleFactor: 1`), and
+the diff/report viewer. CI is a follow-up.
 
 ## Commands
 
 ```bash
-# Run both specs. Builds the gallery first (vite build) and serves it with
-# `vite preview --port 4173`; existing servers on that port are reused locally.
+# Run the suite on both projects. Builds the gallery first (vite build) and
+# serves it with `vite preview --port 4173`; existing servers on that port are
+# reused locally.
 npm run screenshot-regression-test:test
 
 # Build only (also refreshes GraphQL types).
@@ -41,10 +44,65 @@ retries a failed test once (`retries: 1`) locally and in CI.
   when `SCREENSHOT_REGRESSION_TEST_RUN=N`.
 - `SCREENSHOT_REGRESSION_TEST_STORE` replaces the SHA entirely (still gets the
   `-dirty`/`-run<N>` suffixes), so two checkouts can share a name.
-- `<project>` is the Playwright project (`desktop`); `<id>` is whatever the spec
-  passes to `shot()`, by convention `<story>/<view>`, e.g.
+- `<project>` is the Playwright project (`desktop` or `mobile`); `<id>` is
+  whatever the spec passes to `shot()`, by convention `<story>/<view>`, e.g.
   `landscape-view/view.png` or `story-map-viewer/viewer.png`.
 - The directory is gitignored: screenshots are build output, not fixtures.
+
+## Projects
+
+- `desktop`: 1440x900, Chromium with the SwiftShader arguments.
+- `mobile`: the `Pixel 7` descriptor with `deviceScaleFactor: 1`; the descriptor
+  sets 2.625, which produced non-deterministic rasters. Same Chromium arguments.
+  `story-map-editor.spec.ts` and `story-map-update.spec.ts` are ignored on this
+  project: the app renders a small-screen preview instead of the editor form.
+
+## Story catalogue
+
+Story ids are `<file-base>/<ExportName>`, e.g. `landscape-view/View` for
+`stories/landscape-view.story.tsx` -> `export const View`.
+
+| Story id                      | Captures                                                                                                                                  | Projects        |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------- |
+| `landscape-view/View`         | `landscape-view/view`                                                                                                                     | desktop, mobile |
+| `landscape-list/List`         | `landscape-list/list`, `landscape-list/directory`                                                                                         | desktop, mobile |
+| `landscape-form/Form`         | `landscape-form/form`                                                                                                                     | desktop, mobile |
+| `visualization/Visualization` | `visualization/visualization`                                                                                                             | desktop, mobile |
+| `story-map-viewer/Viewer`     | `story-map-viewer/viewer`                                                                                                                 | desktop, mobile |
+| `story-map-editor/Editor`     | `default`, `chapter-selected`, `add-media`, `preview`, `long-content`, `no-chapters` under `story-map-editor/`                            | desktop only    |
+| `story-map-update/Flow`       | `creation`, `titled`, `chapter`, `content`, `media`, `dataset`, `alignment`, `preview-title`, `preview-chapter` under `story-map-update/` | desktop only    |
+
+## Stateful fixtures and the story map flow
+
+Static API fixtures are values; a fixture can also be a handler that is called
+and awaited per request, with the result cloned for the caller:
+
+- GraphQL: `(variables) => value | Promise<value>`, keyed by operation name.
+- REST: `(request: { path, body, headers }) => value | Promise<value>`, keyed
+  by pathname. `body` is the `FormData` for uploads (`body.get(...)`,
+  `body.getAll('files')`).
+
+`fixtures/storyMapServer.ts` builds on that with a minimal in-memory story map
+server for the create/edit flow. It models only the current story map and its
+map layers: parses `title`, `configuration` and uploaded `files` from FormData,
+replaces referenced media `contentId`s with the uploaded data URLs in `url` and
+`signedUrl`, and returns the REST and GraphQL response shapes the flow expects.
+Handled GraphQL operations: `fetchStoryMapForm`, `visualizationConfigs`,
+`dataEntryWithGeojson`, `addMapLayer`. Handled REST paths: `/story-map/add/`,
+`/story-map/update/`, `/shared-data/upload/`. The server is exposed as
+`window.__storyMapServer` (`saves` counter and `records`) so the spec can wait
+for autosave requests instead of the transient saving label and assert the
+persisted configuration.
+
+`stories/story-map-update.story.tsx` starts at `/tools/story-maps/new` with
+`StoryMapNew` and `StoryMapUpdate` on the edit route. The spec types a title,
+lets autosave create the map and navigate to the edit route, then adds a
+chapter, content, two media files, a GeoJSON map layer, changes alignment and
+previews the title page and chapter. `public/map/flow-points.geojson` is the
+single GeoJSON source: the spec uploads its bytes, the server stores the
+uploaded text for `dataEntryWithGeojson`, and the saved layer's
+`geojsonSignedUrl` is a `data:application/geo+json,...` URL derived from that
+text.
 
 ## Diffing two stores
 
@@ -97,8 +155,7 @@ directory to keep those relative paths valid; edit the sources under
   function under `<file-base>/<ExportName>` and exposes
   `window.mount({ story, props })` / `window.unmount()`. Playwright 1.65's
   built-in `mount` fixture calls `window.mount` after `page.goto(baseURL)`.
-- A story id is therefore `landscape-view/View` for
-  `stories/landscape-view.story.tsx` -> `export const View`.
+- The catalogue table above lists every registered story id.
 - `vite.screenshot-regression-test.config.ts` sets the Vite root to
   `screenshot-regression-test/`, aliases `terraso-web-client` to `./src`, and
   swaps `terraso-client-shared/terrasoApi/api` for `fixtures/api.ts`, so stories
@@ -133,6 +190,8 @@ directory to keep those relative paths valid; edit the sources under
    between mounts; handler failures and non-structured-cloneable results throw
    with the fixture label and the original error as `cause`. Missing fixtures
    throw with the list of available keys instead of hitting the network.
+   Stateful handler examples live in "Stateful fixtures and the story map
+   flow".
 3. Signal readiness with `useVisualReady()` for synchronous renders, or
    `useSelectorReady(state => ...)` when a redux thunk has to resolve first.
    Mounting a component is not enough: without the signal `shot()` times out.
@@ -160,7 +219,8 @@ directory to keep those relative paths valid; edit the sources under
 Screenshots must not depend on the network or a real token:
 
 - `.env.screenshot-regression-test` holds `REACT_APP_MAPBOX_ACCESS_TOKEN=pk…`
-  dummy token; `vite.config` loads it via `envDir`/`mode`.
+  dummy token shaped as `pk.<base64 JSON>` so both Mapbox GL and the
+  mapbox-sdk geocoder control accept it; `vite.config` loads it via `envDir`/`mode`.
 - `REACT_APP_MAPBOX_DISABLE_EFFECTS=true` in the same file makes `Map` skip the
   DEM/terrain source, the `sky` layer and `setFog`; all three animate and
   dither, so they can never produce a byte-stable capture. Panning/zooming the
