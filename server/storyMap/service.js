@@ -23,6 +23,8 @@ const STORY_MAP_QUERY = `
     storyMaps(storyMapId: $storyMapId, slug: $slug) {
       edges {
         node {
+          slug
+          isPublished
           publishedConfiguration
         }
       }
@@ -50,7 +52,10 @@ const fetchStoryMap = async (storyMapId, slug) => {
     }
 
     const result = await response.json();
-    const node = result.data?.storyMaps?.edges?.[0]?.node;
+    const nodes = result.data?.storyMaps?.edges || [];
+    const node = slug === ''
+      ? nodes.find(edge => edge.node?.slug === '')?.node
+      : nodes[0]?.node;
 
     if (!node) {
       throw new Error('Story map not found');

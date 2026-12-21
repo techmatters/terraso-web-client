@@ -18,18 +18,43 @@
 const express = require('express');
 
 const { fetchStoryMap } = require('./service');
+const { baseUrl } = require('../config');
 const { buildMetaTags } = require('./transformer');
 const { injectMetaTags } = require('./metaTags');
 const { getCachedHtml } = require('../utils/clientBundle');
+const { isSafeSegment, canonicalUrl, withOriginalQuery } = require('../utils/publicUrls');
 
 const router = express.Router();
 
+const storyMapPath = (id, slug) => `/tools/story-maps/${id}/${slug}`;
+
 const handleStoryMapRequest = async (req, res, next) => {
   try {
-    const { storyMapId, slug } = req.params;
+    const { storyMapId } = req.params;
+    const slug = req.params.slug ?? '';
 
     const storyMapNode = await fetchStoryMap(storyMapId, slug);
+    if (storyMapNode.isPublished !== true) {
+      return next();
+    }
     const metaTags = buildMetaTags(storyMapNode);
+    const isPublicViewer =
+      storyMapNode.slug === slug &&
+      isSafeSegment(storyMapId) &&
+      (slug === '' || isSafeSegment(slug)) &&
+      slug !== 'edit' &&
+      slug !== 'embed';
+
+    if (isPublicViewer) {
+      const path = storyMapPath(storyMapId, slug);
+      if (req.route.path === '/:storyMapId' && !req.path.endsWith('/')) {
+        return res.redirect(301, withOriginalQuery(path, req.originalUrl));
+      }
+      if (req.path.endsWith('/') && req.route.path === '/:storyMapId/:slug') {
+        return res.redirect(301, withOriginalQuery(path, req.originalUrl));
+      }
+      metaTags.canonical = canonicalUrl(baseUrl, path);
+    }
 
     const updatedHtml = injectMetaTags(getCachedHtml(), metaTags);
 
@@ -40,7 +65,15 @@ const handleStoryMapRequest = async (req, res, next) => {
   }
 };
 
-router.get('/:storyMapId/:slug', handleStoryMapRequest);
+router.get('/:storyMapId', (req, res, next) => {
+  if (['new', 'accept'].includes(req.params.storyMapId)) return next();
+  return handleStoryMapRequest(req, res, next);
+});
+router.get('/:storyMapId/embed', handleStoryMapRequest);
+router.get('/:storyMapId/:slug', (req, res, next) => {
+  if (req.params.slug === 'edit') return next();
+  return handleStoryMapRequest(req, res, next);
+});
 router.get('/:storyMapId/:slug/embed', handleStoryMapRequest);
 
 module.exports = router;
