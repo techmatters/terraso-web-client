@@ -690,7 +690,6 @@ const RichTextEditor = props => {
     addContainer,
     containerSx,
     renderCustomElement,
-    // Slate void elements are atomic nodes, not editable rich text.
     isCustomVoidElement,
     customToolbar,
     initialFocused = false,
