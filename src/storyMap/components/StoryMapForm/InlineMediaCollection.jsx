@@ -25,6 +25,7 @@ import { Button, Tooltip } from '@mui/material';
 
 import EditableMedia from 'terraso-web-client/storyMap/components/StoryMapForm/EditableMedia';
 import { inlineCollectionItems } from 'terraso-web-client/storyMap/storyMapInlineMedia';
+import { MAX_CHAPTER_MEDIA_ITEMS } from 'terraso-web-client/storyMap/storyMapMediaUtils';
 
 export const InlineMediaToolbar = () => {
   const { t } = useTranslation();
@@ -72,10 +73,18 @@ export const InlineMediaToolbar = () => {
     } else {
       Transforms.insertNodes(editor, collection);
     }
-    const [, collectionPath] = Editor.nodes(editor, {
+    let [, collectionPath] = Editor.nodes(editor, {
       at: [],
       match: node => node.collectionId === collectionId,
     }).next().value;
+    if (!Path.hasPrevious(collectionPath)) {
+      Transforms.insertNodes(
+        editor,
+        { type: 'paragraph', children: [{ text: '' }] },
+        { at: collectionPath }
+      );
+      collectionPath = Path.next(collectionPath);
+    }
     const nextPath = Path.next(collectionPath);
     if (
       !Editor.hasPath(editor, nextPath) ||
@@ -155,7 +164,7 @@ export const InlineMediaCollection = ({
               {t('storyMap.inline_media_delete')}
             </Button>
           )}
-          maxItems={5}
+          maxItems={MAX_CHAPTER_MEDIA_ITEMS}
           value={inlineCollectionItems(chapter, element.collectionId)}
           onChange={items => {
             if (currentPath()) {

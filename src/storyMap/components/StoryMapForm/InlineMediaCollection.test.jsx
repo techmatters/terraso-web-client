@@ -24,6 +24,7 @@ import {
   InlineMediaCollection,
   InlineMediaToolbar,
 } from 'terraso-web-client/storyMap/components/StoryMapForm/InlineMediaCollection';
+import { MAX_CHAPTER_MEDIA_ITEMS } from 'terraso-web-client/storyMap/storyMapMediaUtils';
 
 let mockMediaProps;
 jest.mock(
@@ -123,7 +124,12 @@ test('inserting beside a collection leaves an editable paragraph between collect
     path: [0, 0],
     offset: 0,
   });
-  expect(result).toEqual([insertedCollection, paragraph(), collection]);
+  expect(result).toEqual([
+    paragraph(),
+    insertedCollection,
+    paragraph(),
+    collection,
+  ]);
 });
 
 test('two sequential insertions preserve a paragraph for typing between collections', async () => {
@@ -143,18 +149,51 @@ test('two sequential insertions preserve a paragraph for typing between collecti
   await act(async () => insert());
 
   expect(editor.children).toEqual([
+    paragraph(),
     insertedCollection,
     paragraph(),
     insertedCollection,
     paragraph(),
   ]);
   expect(editor.selection).toEqual({
-    anchor: { path: [1, 0], offset: 0 },
-    focus: { path: [1, 0], offset: 0 },
+    anchor: { path: [2, 0], offset: 0 },
+    focus: { path: [2, 0], offset: 0 },
   });
   await act(async () => Transforms.insertText(editor, 'between'));
-  expect(editor.children[1]).toEqual(paragraph('between'));
-  expect(editor.selection.anchor).toEqual({ path: [1, 0], offset: 7 });
+  expect(editor.children[2]).toEqual(paragraph('between'));
+  expect(editor.selection.anchor).toEqual({ path: [2, 0], offset: 7 });
+});
+
+test('inserting at the beginning leaves an editable paragraph before the collection', async () => {
+  let editor;
+  await render(
+    <Harness
+      value={[paragraph()]}
+      onChange={() => {}}
+      onEditor={e => (editor = e)}
+    />
+  );
+
+  await act(async () => {
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Insert media collection' })
+    );
+  });
+  expect(editor.children).toEqual([
+    paragraph(),
+    insertedCollection,
+    paragraph(),
+  ]);
+
+  await act(async () => {
+    Transforms.select(editor, { path: [0, 0], offset: 0 });
+    Transforms.insertText(editor, 'before');
+  });
+  expect(editor.children).toEqual([
+    paragraph('before'),
+    insertedCollection,
+    paragraph(),
+  ]);
 });
 
 test('inserting in a nonempty paragraph splits its text', async () => {
@@ -174,8 +213,8 @@ test('replacing a formatted empty paragraph does not transfer formatting', async
     path: [0, 0],
     offset: 0,
   });
-  expect(result).toEqual([insertedCollection, paragraph()]);
-  expect(result[0].children).toEqual([{ text: '' }]);
+  expect(result).toEqual([paragraph(), insertedCollection, paragraph()]);
+  expect(result[1].children).toEqual([{ text: '' }]);
 });
 
 test('inserted collection can be updated and deleted; late media updates are ignored', async () => {
@@ -192,7 +231,7 @@ test('inserted collection can be updated and deleted; late media updates are ign
   });
   const inserted = onChange.mock.lastCall[0].find(isCollection);
   expect(inserted).toMatchObject({ presentation: 'carousel' });
-  expect(mockMediaProps.maxItems).toBe(5);
+  expect(mockMediaProps.maxItems).toBe(MAX_CHAPTER_MEDIA_ITEMS);
   const lateUpdate = mockMediaProps.onChange;
   const items = [{ id: 'media' }];
   act(() => lateUpdate(items));
