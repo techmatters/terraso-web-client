@@ -80,10 +80,15 @@ const EditableRichText = props => {
     onCollectionChange,
   } = props;
   const editorValue = useMemo(() => {
-    if (Array.isArray(value) && isInlineMediaCollection(value.at(-1))) {
-      return [...value, { type: 'paragraph', children: [{ text: '' }] }];
+    if (!Array.isArray(value)) {
+      return value;
     }
-    return value;
+    const normalized = isInlineMediaCollection(value[0])
+      ? [{ type: 'paragraph', children: [{ text: '' }] }, ...value]
+      : value;
+    return isInlineMediaCollection(normalized.at(-1))
+      ? [...normalized, { type: 'paragraph', children: [{ text: '' }] }]
+      : normalized;
   }, [value]);
   const previousCollections = useRef(collectInlineCollectionIds(value));
   const deletedCollections = useRef(new Set());
