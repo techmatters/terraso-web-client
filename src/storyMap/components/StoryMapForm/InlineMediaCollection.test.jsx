@@ -513,6 +513,30 @@ test('provides an editable paragraph after a previously saved final collection',
   expect(editor.lastElementChild).toHaveTextContent('');
 });
 
+test('provides an editable paragraph before a previously saved leading collection', async () => {
+  await render(
+    <EditableRichText
+      label="Chapter text"
+      chapter={{ mediaItems: [] }}
+      onCollectionChange={jest.fn()}
+      value={[
+        {
+          type: 'media-collection',
+          collectionId: 'group',
+          presentation: 'carousel',
+          children: [{ text: '' }],
+        },
+        helloParagraph,
+      ]}
+      onChange={jest.fn()}
+    />
+  );
+
+  const editor = screen.getByRole('textbox', { name: 'Chapter text' });
+  expect(editor.firstElementChild.tagName).toBe('P');
+  expect(editor.firstElementChild).toHaveTextContent('');
+});
+
 test('edits only the selected collection and saves its presentation in Slate', async () => {
   const onChange = jest.fn();
   const onCollectionChange = jest.fn();
