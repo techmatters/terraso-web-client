@@ -1,5 +1,5 @@
 /*
- * Copyright © 2026 Technology Matters
+ * Copyright © 2025 Technology Matters
  *
  * This program is free software: you can redistribute it and/or modify
  * it under the terms of the GNU Affero General Public License as published
@@ -26,7 +26,6 @@ const {
   initializeCache,
 } = require('./server/utils/clientBundle');
 const storyMapRoutes = require('./server/storyMap/routes');
-const sitemapRoutes = require('./server/sitemap/routes');
 const landscapeRoutes = require('./server/landscape/routes');
 const groupRoutes = require('./server/group/routes');
 
@@ -45,8 +44,6 @@ app.use(express.static(path.join(__dirname, 'build')));
 app.get('/healthz', (req, res) => {
   res.status(200).json({ status: 'ok' });
 });
-
-app.use(sitemapRoutes);
 
 app.use('/tools/story-maps', storyMapRoutes);
 app.use('/landscapes', landscapeRoutes);
