@@ -29,6 +29,10 @@ import { useAnalytics } from 'terraso-web-client/monitoring/analytics';
 import StoryMapUpdate from 'terraso-web-client/storyMap/components/StoryMapUpdate';
 
 jest.mock('terraso-client-shared/terrasoApi/api');
+jest.mock('react-router', () => ({
+  ...jest.requireActual('react-router'),
+  useParams: () => ({ storyMapId: 'c4411282', slug: 'test-slug' }),
+}));
 jest.mock('terraso-web-client/monitoring/analytics', () => ({
   ...jest.requireActual('terraso-web-client/monitoring/analytics'),
   useAnalytics: jest.fn(),
