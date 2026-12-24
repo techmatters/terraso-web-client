@@ -3,6 +3,8 @@
  * Turns report/manifest.json into the markdown body of the pull request comment.
  *
  *   node scripts/screenshot-regression-test/ci-summary.mjs --report report \
+ *     [--report-url https://pr-42-web-app-screenshot-test.example.workers.dev] \
+ *     [--deployment-url https://abc123-pr-42.example.workers.dev] \
  *     --run-url https://github.com/org/repo/actions/runs/123 [--no-baseline] \
  *     [--out comment.md]
  *
@@ -16,7 +18,7 @@ const MARKER = '<!-- screenshot-regression-test -->';
 
 const USAGE =
   'Usage: node scripts/screenshot-regression-test/ci-summary.mjs [--report report] [--out comment.md] ' +
-  '[--run-url URL] [--no-baseline]';
+  '[--report-url URL] [--deployment-url URL] [--run-url URL] [--no-baseline]';
 
 class UsageError extends Error {}
 
@@ -24,6 +26,8 @@ const parseArgs = argv => {
   const options = {
     report: 'report',
     out: null,
+    reportUrl: '',
+    deploymentUrl: '',
     runUrl: '',
     noBaseline: false,
   };
@@ -42,6 +46,10 @@ const parseArgs = argv => {
       options.report = value();
     } else if (arg === '--out') {
       options.out = value();
+    } else if (arg === '--report-url') {
+      options.reportUrl = value();
+    } else if (arg === '--deployment-url') {
+      options.deploymentUrl = value();
     } else if (arg === '--run-url') {
       options.runUrl = value();
     } else if (arg === '--no-baseline') {
@@ -64,8 +72,17 @@ const repositoryUrl = runUrl => {
   return match ? match[1] : '';
 };
 
+const trimSlash = value => value.replace(/\/+$/, '');
+
 const linksLine = (summary, options) => {
   const links = [];
+  if (options.reportUrl) {
+    links.push(`[Report](${trimSlash(options.reportUrl)})`);
+  }
+  if (options.deploymentUrl) {
+    links.push(`[This deployment](${trimSlash(options.deploymentUrl)})`);
+  }
+
   const repository = repositoryUrl(options.runUrl);
   if (repository && summary.after.sha) {
     links.push(`[This commit](${repository}/commit/${summary.after.sha})`);
@@ -75,6 +92,9 @@ const linksLine = (summary, options) => {
   }
 
   const artifact = '_The full report is attached to the workflow artifact._';
+  if (options.reportUrl) {
+    return links.join(' \u00b7 ');
+  }
   return links.length > 0 ? `${artifact} ${links.join(' \u00b7 ')}` : artifact;
 };
 
