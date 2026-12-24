@@ -26,6 +26,7 @@ import { createEditor, Transforms } from 'slate';
 import { useSlateStatic } from 'slate-react';
 
 import RichTextEditor from 'terraso-web-client/common/components/RichTextEditor';
+import EditableRichText from 'terraso-web-client/storyMap/components/StoryMapForm/EditableRichText';
 import {
   InlineMediaCollection,
   InlineMediaToolbar,
@@ -37,7 +38,19 @@ jest.mock(
   'terraso-web-client/storyMap/components/StoryMapForm/EditableMedia',
   () => props => {
     mockMediaProps = props;
-    return <div>{props.collectionAction(false)}</div>;
+    return (
+      <div>
+        {props.collectionAction(false)}
+        <span>{`items: ${props.value.map(item => item.id).join(',')}`}</span>
+        <span>{`presentation: ${props.presentation}`}</span>
+        <button onClick={() => props.onChange([...props.value, { id: 'new' }])}>
+          Add item
+        </button>
+        <button onClick={() => props.onPresentationChange('gallery')}>
+          Gallery
+        </button>
+      </div>
+    );
   }
 );
 
@@ -440,4 +453,125 @@ test('inserted collection can be updated and deleted; late media updates are ign
   expect(onChange.mock.lastCall[0].find(isCollection)).toBeUndefined();
   act(() => lateUpdate(items));
   expect(onCollectionChange).toHaveBeenCalledTimes(1);
+});
+
+const helloParagraph = { type: 'paragraph', children: [{ text: 'Hello' }] };
+
+test('inserts an empty collection through the toolbar click', async () => {
+  const onChange = jest.fn();
+  await render(
+    <EditableRichText
+      chapter={{ mediaItems: [] }}
+      onCollectionChange={jest.fn()}
+      value={[helloParagraph]}
+      onChange={onChange}
+    />
+  );
+
+  await act(async () => {
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Insert media collection' })
+    );
+  });
+
+  const collection = onChange.mock.lastCall[0].find(
+    node => node.type === 'media-collection'
+  );
+  expect(collection).toEqual({
+    type: 'media-collection',
+    collectionId: expect.any(String),
+    presentation: 'carousel',
+    children: [{ text: '' }],
+  });
+  expect(onChange.mock.lastCall[0].at(-1)).toEqual({
+    type: 'paragraph',
+    children: [{ text: '' }],
+  });
+  expect(screen.getByText('items:')).toBeInTheDocument();
+});
+
+test('provides an editable paragraph after a previously saved final collection', async () => {
+  await render(
+    <EditableRichText
+      label="Chapter text"
+      chapter={{ mediaItems: [] }}
+      onCollectionChange={jest.fn()}
+      value={[
+        {
+          type: 'media-collection',
+          collectionId: 'group',
+          presentation: 'carousel',
+          children: [{ text: '' }],
+        },
+      ]}
+      onChange={jest.fn()}
+    />
+  );
+
+  const editor = screen.getByRole('textbox', { name: 'Chapter text' });
+  expect(editor.lastElementChild.tagName).toBe('P');
+  expect(editor.lastElementChild).toHaveTextContent('');
+});
+
+test('provides an editable paragraph before a previously saved leading collection', async () => {
+  await render(
+    <EditableRichText
+      label="Chapter text"
+      chapter={{ mediaItems: [] }}
+      onCollectionChange={jest.fn()}
+      value={[
+        {
+          type: 'media-collection',
+          collectionId: 'group',
+          presentation: 'carousel',
+          children: [{ text: '' }],
+        },
+        helloParagraph,
+      ]}
+      onChange={jest.fn()}
+    />
+  );
+
+  const editor = screen.getByRole('textbox', { name: 'Chapter text' });
+  expect(editor.firstElementChild.tagName).toBe('P');
+  expect(editor.firstElementChild).toHaveTextContent('');
+});
+
+test('edits only the selected collection and saves its presentation in Slate', async () => {
+  const onChange = jest.fn();
+  const onCollectionChange = jest.fn();
+  await render(
+    <EditableRichText
+      chapter={{
+        mediaItems: [
+          { id: 'first', inlineCollectionId: 'group' },
+          { id: 'other', inlineCollectionId: 'other-group' },
+        ],
+      }}
+      onCollectionChange={onCollectionChange}
+      value={[
+        helloParagraph,
+        {
+          type: 'media-collection',
+          collectionId: 'group',
+          presentation: 'carousel',
+          children: [{ text: '' }],
+        },
+      ]}
+      onChange={onChange}
+    />
+  );
+
+  expect(screen.getByText('items: first')).toBeInTheDocument();
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }))
+  );
+  expect(onCollectionChange).toHaveBeenCalledWith('group', [
+    { id: 'first', inlineCollectionId: 'group' },
+    { id: 'new' },
+  ]);
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Gallery' }))
+  );
+  expect(onChange.mock.lastCall[0][1].presentation).toBe('gallery');
 });
