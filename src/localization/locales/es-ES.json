@@ -1084,6 +1084,8 @@
         "delete_confirm_message": "¿Estás seguro de que deseas eliminar el story map? Esto no se puede deshacer.",
         "delete_confirm_button": "Eliminar Story Map",
         "deleted_story_map": "<strong>{{title}}</strong> fue eliminado",
+        "inline_media_insert": "Insertar colección multimedia",
+        "inline_media_delete": "Eliminar colección",
         "form_media_placeholder": "Cargue o vincule imágenes, grabaciones de audio o archivos de video.",
         "form_media_upload": "Agregar multimedia",
         "form_media_delete_confirm_title": "¿Eliminar el archivo multimedia “{{name}}”?",

@@ -1080,6 +1080,8 @@
         "delete_confirm_message": "Are you sure you wish to delete the story map? This cannot be undone.",
         "delete_confirm_button": "Delete Story Map",
         "deleted_story_map": "<strong>{{title}}</strong> was deleted",
+        "inline_media_insert": "Insert media collection",
+        "inline_media_delete": "Delete collection",
         "form_media_placeholder": "Upload or link images, audio recordings or video files.",
         "form_media_upload": "Add media",
         "form_media_delete_confirm_title": "Delete media file “{{name}}”?",
