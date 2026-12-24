@@ -15,14 +15,20 @@
  * along with this program. If not, see https://www.gnu.org/licenses/.
  */
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Editor, Path, Range, Text, Transforms } from 'slate';
-import { ReactEditor, useSlate, useSlateStatic } from 'slate-react';
+import {
+  ReactEditor,
+  useSelected,
+  useSlate,
+  useSlateStatic,
+} from 'slate-react';
 import { v4 as uuidv4 } from 'uuid';
 import CollectionsIcon from '@mui/icons-material/Collections';
 import { Button, Tooltip } from '@mui/material';
 
+import ConfirmationDialog from 'terraso-web-client/common/components/ConfirmationDialog';
 import EditableMedia from 'terraso-web-client/storyMap/components/StoryMapForm/EditableMedia';
 import { inlineCollectionItems } from 'terraso-web-client/storyMap/storyMapInlineMedia';
 import { MAX_CHAPTER_MEDIA_ITEMS } from 'terraso-web-client/storyMap/storyMapMediaUtils';
@@ -31,6 +37,81 @@ export const InlineMediaToolbar = () => {
   const { t } = useTranslation();
   const editor = useSlate();
   const label = t('storyMap.inline_media_insert');
+
+  const pending = useRef(null);
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [stale, setStale] = useState(false);
+
+  useEffect(() => {
+    const { deleteBackward, deleteForward } = editor;
+    const guard =
+      (original, direction) =>
+      (...args) => {
+        if (pending.current) {
+          return;
+        }
+        const selection = editor.selection;
+        if (
+          !selection ||
+          Range.isExpanded(selection) ||
+          !['character', 'block'].includes(args[0])
+        ) {
+          return original(...args);
+        }
+        const selected = Editor.void(editor, { at: selection });
+        if (args[0] === 'block' && selected?.[0].type !== 'media-collection') {
+          return original(...args);
+        }
+        const adjacent =
+          !selected &&
+          (direction === 'backward'
+            ? Editor.before(editor, selection, { voids: true })
+            : Editor.after(editor, selection, { voids: true }));
+        const target =
+          selected || (adjacent && Editor.void(editor, { at: adjacent }));
+        if (target?.[0].type !== 'media-collection') {
+          return original(...args);
+        }
+        pending.current = {
+          selection: JSON.parse(JSON.stringify(selection)),
+          document: JSON.stringify(editor.children),
+          execute: () => original(...args),
+        };
+        setStale(false);
+        setDialogOpen(true);
+      };
+    const guardedBackward = guard(deleteBackward, 'backward');
+    const guardedForward = guard(deleteForward, 'forward');
+    editor.deleteBackward = guardedBackward;
+    editor.deleteForward = guardedForward;
+    return () => {
+      pending.current = null;
+      if (editor.deleteBackward === guardedBackward) {
+        editor.deleteBackward = deleteBackward;
+      }
+      if (editor.deleteForward === guardedForward) {
+        editor.deleteForward = deleteForward;
+      }
+    };
+  }, [editor]);
+
+  const closeDialog = confirmed => {
+    const request = pending.current;
+    pending.current = null;
+    setDialogOpen(false);
+    if (!confirmed || !request) {
+      return;
+    }
+    if (
+      !editor.selection ||
+      !Range.equals(editor.selection, request.selection) ||
+      JSON.stringify(editor.children) !== request.document
+    ) {
+      setStale(true);
+      return;
+    }
+    request.execute();
+  };
 
   const insertCollection = () => {
     if (!editor.selection) {
@@ -104,15 +185,29 @@ export const InlineMediaToolbar = () => {
   };
 
   return (
-    <Tooltip title={label}>
-      <Button
-        aria-label={label}
-        onMouseDown={event => event.preventDefault()}
-        onClick={insertCollection}
-      >
-        <CollectionsIcon />
-      </Button>
-    </Tooltip>
+    <>
+      <Tooltip title={label}>
+        <Button
+          aria-label={label}
+          onMouseDown={event => event.preventDefault()}
+          onClick={insertCollection}
+        >
+          <CollectionsIcon />
+        </Button>
+      </Tooltip>
+      <ConfirmationDialog
+        open={dialogOpen}
+        title={t('storyMap.inline_media_delete_confirm_title')}
+        message={t('storyMap.inline_media_delete_confirm_message')}
+        confirmButtonLabel={t('storyMap.inline_media_delete')}
+        confirmButtonDestructive
+        onCancel={() => closeDialog(false)}
+        onConfirm={() => closeDialog(true)}
+      />
+      {stale && (
+        <span role="status">{t('storyMap.inline_media_delete_stale')}</span>
+      )}
+    </>
   );
 };
 
@@ -125,6 +220,7 @@ export const InlineMediaCollection = ({
 }) => {
   const { t } = useTranslation();
   const editor = useSlateStatic();
+  const selected = useSelected();
   const currentElement = useRef(element);
   const active = useRef(true);
   currentElement.current = element;
@@ -147,7 +243,11 @@ export const InlineMediaCollection = ({
   };
 
   return (
-    <div {...attributes} data-story-map-media-collection>
+    <div
+      {...attributes}
+      data-story-map-media-collection
+      style={selected ? { outline: '2px solid #1976d2' } : undefined}
+    >
       <div contentEditable={false}>
         <EditableMedia
           collectionAction={compact => (
