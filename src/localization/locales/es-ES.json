@@ -1089,7 +1089,7 @@
         "inline_media_limit_reached": "Máximo de 6 elementos multimedia por galería.",
         "inline_media_delete": "Eliminar colección",
         "inline_media_delete_confirm_title": "¿Eliminar esta colección multimedia?",
-        "inline_media_delete_confirm_message": "¿Eliminar esta colección y sus archivos multimedia de este capítulo?",
+        "inline_media_delete_confirm_message": "¿Eliminar esta colección y sus archivos multimedia de este capítulo? Esto no se puede deshacer.",
         "inline_media_delete_stale": "La colección no se eliminó porque el editor cambió. Inténtalo de nuevo.",
         "form_media_placeholder": "Cargue o vincule imágenes, grabaciones de audio o archivos de video.",
         "form_media_upload": "Agregar multimedia",

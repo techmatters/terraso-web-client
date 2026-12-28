@@ -1085,7 +1085,7 @@
         "inline_media_limit_reached": "Maximum of 6 media items per gallery.",
         "inline_media_delete": "Delete collection",
         "inline_media_delete_confirm_title": "Delete this media collection?",
-        "inline_media_delete_confirm_message": "Delete this collection and its media from this chapter?",
+        "inline_media_delete_confirm_message": "Delete this collection and its media from this chapter? This cannot be undone.",
         "inline_media_delete_stale": "The collection was not deleted because the editor changed. Please try again.",
         "form_media_placeholder": "Upload or link images, audio recordings or video files.",
         "form_media_upload": "Add media",
