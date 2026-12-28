@@ -1085,6 +1085,8 @@
         "delete_confirm_button": "Eliminar Story Map",
         "deleted_story_map": "<strong>{{title}}</strong> fue eliminado",
         "inline_media_insert": "Insertar colección multimedia",
+        "inline_media_insert_inside_list": "Las colecciones multimedia no se pueden insertar dentro de una lista.",
+        "inline_media_limit_reached": "Máximo de 6 elementos multimedia por galería.",
         "inline_media_delete": "Eliminar colección",
         "form_media_placeholder": "Cargue o vincule imágenes, grabaciones de audio o archivos de video.",
         "form_media_upload": "Agregar multimedia",

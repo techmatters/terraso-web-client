@@ -1081,6 +1081,8 @@
         "delete_confirm_button": "Delete Story Map",
         "deleted_story_map": "<strong>{{title}}</strong> was deleted",
         "inline_media_insert": "Insert media collection",
+        "inline_media_insert_inside_list": "Media collections can’t be inserted inside a list.",
+        "inline_media_limit_reached": "Maximum of 6 media items per gallery.",
         "inline_media_delete": "Delete collection",
         "form_media_placeholder": "Upload or link images, audio recordings or video files.",
         "form_media_upload": "Add media",

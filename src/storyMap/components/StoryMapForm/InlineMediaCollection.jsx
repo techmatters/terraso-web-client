@@ -27,12 +27,28 @@ import EditableMedia from 'terraso-web-client/storyMap/components/StoryMapForm/E
 import { inlineCollectionItems } from 'terraso-web-client/storyMap/storyMapInlineMedia';
 import { MAX_CHAPTER_MEDIA_ITEMS } from 'terraso-web-client/storyMap/storyMapMediaUtils';
 
+const isSelectionInList = editor => {
+  if (!editor.selection) {
+    return false;
+  }
+  const [listEntry] = Editor.nodes(editor, {
+    at: editor.selection,
+    match: node =>
+      ['bulleted-list', 'list-item', 'numbered-list'].includes(node.type),
+  });
+  return Boolean(listEntry);
+};
+
 export const InlineMediaToolbar = () => {
   const { t } = useTranslation();
   const editor = useSlate();
   const label = t('storyMap.inline_media_insert');
+  const inList = isSelectionInList(editor);
 
   const insertCollection = () => {
+    if (inList) {
+      return;
+    }
     if (!editor.selection) {
       Transforms.select(editor, Editor.end(editor, []));
     }
@@ -77,7 +93,13 @@ export const InlineMediaToolbar = () => {
       at: [],
       match: node => node.collectionId === collectionId,
     }).next().value;
-    if (!Path.hasPrevious(collectionPath)) {
+    const previousPath =
+      Path.hasPrevious(collectionPath) && Path.previous(collectionPath);
+    const previous =
+      previousPath && Editor.hasPath(editor, previousPath)
+        ? Editor.node(editor, previousPath)[0]
+        : null;
+    if (!previous || Editor.isVoid(editor, previous)) {
       Transforms.insertNodes(
         editor,
         { type: 'paragraph', children: [{ text: '' }] },
@@ -104,9 +126,12 @@ export const InlineMediaToolbar = () => {
   };
 
   return (
-    <Tooltip title={label}>
+    <Tooltip
+      title={inList ? t('storyMap.inline_media_insert_inside_list') : label}
+    >
       <Button
         aria-label={label}
+        disabled={inList}
         onMouseDown={event => event.preventDefault()}
         onClick={insertCollection}
       >
@@ -164,6 +189,7 @@ export const InlineMediaCollection = ({
               {t('storyMap.inline_media_delete')}
             </Button>
           )}
+          limitMessage={t('storyMap.inline_media_limit_reached')}
           maxItems={MAX_CHAPTER_MEDIA_ITEMS}
           value={inlineCollectionItems(chapter, element.collectionId)}
           onChange={items => {

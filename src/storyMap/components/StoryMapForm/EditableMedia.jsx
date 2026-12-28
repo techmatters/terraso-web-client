@@ -211,15 +211,21 @@ const EmptyMediaPlaceholder = ({ onUpload, collectionAction }) => {
   );
 };
 
-const AddMediaButton = ({ compact = false, disabled = false, onClick }) => {
-  const limitMessage = i18n.t('storyMap.media_limit_reached');
+const AddMediaButton = ({
+  compact = false,
+  disabled = false,
+  onClick,
+  limitMessage,
+}) => {
+  const resolvedLimitMessage =
+    limitMessage ?? i18n.t('storyMap.media_limit_reached');
   const addLabel = i18n.t('storyMap.media_add_label');
 
   return (
-    <Tooltip title={disabled ? limitMessage : addLabel}>
+    <Tooltip title={disabled ? resolvedLimitMessage : addLabel}>
       <span>
         <Button
-          aria-description={disabled ? limitMessage : undefined}
+          aria-description={disabled ? resolvedLimitMessage : undefined}
           aria-label={addLabel}
           disabled={disabled}
           onClick={onClick}
@@ -476,6 +482,7 @@ const EditableMedia = ({
   value,
   maxItems = MAX_CHAPTER_MEDIA_ITEMS,
   collectionAction,
+  limitMessage,
 }) => {
   useTranslation();
   const { config } = useStoryMapConfigDataContext();
@@ -576,6 +583,7 @@ const EditableMedia = ({
                   compact
                   disabled={!canAddMedia}
                   onClick={() => setOpen(true)}
+                  limitMessage={limitMessage}
                 />
               </Stack>
             }

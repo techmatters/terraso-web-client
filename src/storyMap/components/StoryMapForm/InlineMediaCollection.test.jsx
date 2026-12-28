@@ -196,6 +196,56 @@ test('inserting at the beginning leaves an editable paragraph before the collect
   ]);
 });
 
+test('inserting while a collection is selected leaves a paragraph between collections', async () => {
+  let editor;
+  await render(
+    <Harness
+      value={[collection]}
+      onChange={() => {}}
+      onEditor={e => (editor = e)}
+    />
+  );
+  await act(async () => Transforms.select(editor, [0]));
+  await act(async () => {
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Insert media collection' })
+    );
+  });
+
+  expect(editor.children).toEqual([
+    collection,
+    paragraph(),
+    insertedCollection,
+    paragraph(),
+  ]);
+});
+
+test('does not allow inserting a collection inside a list', async () => {
+  let editor;
+  const list = {
+    type: 'bulleted-list',
+    children: [
+      {
+        type: 'list-item',
+        children: [{ text: 'Item' }],
+      },
+    ],
+  };
+  await render(
+    <Harness value={[list]} onChange={() => {}} onEditor={e => (editor = e)} />
+  );
+  await act(async () =>
+    Transforms.select(editor, { path: [0, 0, 0], offset: 1 })
+  );
+  const insert = screen.getByRole('button', {
+    name: 'Insert media collection',
+  });
+  expect(insert).toBeDisabled();
+
+  await act(async () => fireEvent.click(insert));
+  expect(editor.children).toEqual([list]);
+});
+
 test('inserting in a nonempty paragraph splits its text', async () => {
   const result = await insertAt([paragraph('beforeafter')], {
     path: [0, 0],
@@ -232,6 +282,9 @@ test('inserted collection can be updated and deleted; late media updates are ign
   const inserted = onChange.mock.lastCall[0].find(isCollection);
   expect(inserted).toMatchObject({ presentation: 'carousel' });
   expect(mockMediaProps.maxItems).toBe(MAX_CHAPTER_MEDIA_ITEMS);
+  expect(mockMediaProps.limitMessage).toBe(
+    'Maximum of 6 media items per gallery.'
+  );
   const lateUpdate = mockMediaProps.onChange;
   const items = [{ id: 'media' }];
   act(() => lateUpdate(items));
