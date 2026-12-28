@@ -216,12 +216,34 @@ const unwrapLists = editor => {
   });
 };
 
+const selectionIncludesVoid = editor => {
+  const { selection } = editor;
+  if (!selection) {
+    return false;
+  }
+  const [voidNode] = Editor.nodes(editor, {
+    at: selection,
+    match: node =>
+      !Editor.isEditor(node) &&
+      SlateElement.isElement(node) &&
+      editor.isVoid(node),
+    voids: true,
+  });
+  return Boolean(voidNode);
+};
+
 export const setBlockType = (editor, format) => {
+  if (selectionIncludesVoid(editor)) {
+    return;
+  }
   unwrapLists(editor);
   Transforms.setNodes(editor, { type: format });
 };
 
 export const toggleBlock = (editor, format) => {
+  if (selectionIncludesVoid(editor)) {
+    return;
+  }
   const isActive = isBlockActive(editor, format);
 
   unwrapLists(editor);
@@ -689,6 +711,9 @@ const RichTextEditor = props => {
     placeholder,
     addContainer,
     containerSx,
+    renderCustomElement,
+    isCustomVoidElement,
+    customToolbar,
     initialFocused = false,
   } = props;
 
@@ -696,11 +721,16 @@ const RichTextEditor = props => {
   const containerRef = useRef(null);
   const selectionRef = useRef();
   const syncingExternalValueRef = useRef(false);
+  const isCustomVoidElementRef = useRef(isCustomVoidElement);
+  isCustomVoidElementRef.current = isCustomVoidElement;
 
-  const editor = useMemo(
-    () => withInlines(withHistory(withReact(createEditor()))),
-    []
-  );
+  const editor = useMemo(() => {
+    const editor = withInlines(withHistory(withReact(createEditor())));
+    const { isVoid } = editor;
+    editor.isVoid = element =>
+      isCustomVoidElementRef.current?.(element) || isVoid(element);
+    return editor;
+  }, []);
 
   const onChangeWrapper = useCallback(
     nextValue => {
@@ -764,8 +794,11 @@ const RichTextEditor = props => {
   );
 
   const renderElement = useCallback(
-    props => <Element {...props} editable={editable} />,
-    [editable]
+    props =>
+      renderCustomElement?.({ ...props, editable }) ?? (
+        <Element {...props} editable={editable} />
+      ),
+    [editable, renderCustomElement]
   );
 
   const renderPlaceholder = useCallback(
@@ -849,6 +882,7 @@ const RichTextEditor = props => {
                     label={t('common.rich_text_editor_toolbar_bulleted_list')}
                   />
                 </>,
+                ...(customToolbar ? [customToolbar] : []),
               ]}
             />
           )}

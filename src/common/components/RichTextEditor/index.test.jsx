@@ -76,6 +76,39 @@ const setup = async () => {
   );
 };
 
+test('RichTextEditor renders custom void blocks and an optional toolbar', async () => {
+  Editor.nodes.mockImplementation(actualSlateEditor.nodes);
+  await render(
+    <RichTextEditor
+      initialFocused
+      value={[
+        { type: 'paragraph', children: [{ text: 'Ordinary text' }] },
+        { type: 'custom-block', children: [{ text: '' }] },
+      ]}
+      isCustomVoidElement={element => element.type === 'custom-block'}
+      renderCustomElement={({ element, attributes, children }) =>
+        element.type === 'custom-block' ? (
+          <div {...attributes}>
+            <span contentEditable={false}>Custom block</span>
+            {children}
+          </div>
+        ) : null
+      }
+      customToolbar={<button type="button">Custom action</button>}
+    />
+  );
+
+  expect(screen.getByText('Ordinary text').closest('p')).toBeInTheDocument();
+  expect(
+    screen.getByText('Custom block').closest('[data-slate-void]')
+  ).toBeInTheDocument();
+  expect(
+    within(screen.getByRole('toolbar')).getByRole('button', {
+      name: 'Custom action',
+    })
+  ).toBeInTheDocument();
+});
+
 test('RichTextEditor: Link dialog input should be empty', async () => {
   Editor.nodes.mockReturnValue([null]);
   await setup();
@@ -611,4 +644,37 @@ test('RichTextEditor: toggleBlock wraps paragraph selection in a bulleted list',
       ],
     },
   ]);
+});
+
+test('RichTextEditor: block formatting preserves selections containing custom void blocks', () => {
+  Editor.nodes.mockImplementation(actualSlateEditor.nodes);
+  const editor = createEditor();
+  const originalIsVoid = editor.isVoid;
+  editor.isVoid = element =>
+    element.type === 'custom-block' || originalIsVoid(element);
+  const value = [
+    {
+      type: 'paragraph',
+      children: [{ text: 'Before' }],
+    },
+    {
+      type: 'custom-block',
+      children: [{ text: '' }],
+    },
+    {
+      type: 'paragraph',
+      children: [{ text: 'After' }],
+    },
+  ];
+  editor.children = value;
+  editor.selection = {
+    anchor: { path: [0, 0], offset: 0 },
+    focus: { path: [2, 0], offset: 5 },
+  };
+
+  setBlockType(editor, 'heading-one');
+  expect(editor.children).toEqual(value);
+
+  toggleBlock(editor, 'bulleted-list');
+  expect(editor.children).toEqual(value);
 });
