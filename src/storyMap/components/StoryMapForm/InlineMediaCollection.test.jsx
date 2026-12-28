@@ -22,7 +22,7 @@ import {
   screen,
   within,
 } from 'terraso-web-client/tests/utils';
-import { createEditor, Transforms } from 'slate';
+import { Transforms } from 'slate';
 import { useSlateStatic } from 'slate-react';
 
 import RichTextEditor from 'terraso-web-client/common/components/RichTextEditor';
@@ -331,77 +331,46 @@ test('a follow-up deletion while confirmation is pending cannot partially change
   expect(JSON.stringify(editor.children)).toBe(before);
 });
 
-test.each([
-  ['backward then forward', ['deleteBackward', 'deleteForward']],
-  ['forward then backward', ['deleteForward', 'deleteBackward']],
-])(
-  'compound line deletion %s matches unmodified Slate',
-  async (_label, methods) => {
-    const { editor } = await setup();
-    let baseline;
-    await render(
-      <Harness
-        value={[paragraph('before'), collection, paragraph('after')]}
-        onChange={() => {}}
-        onEditor={e => (baseline = e)}
-        guard={false}
-      />
-    );
-    const originalRect = Range.prototype.getBoundingClientRect;
-    Range.prototype.getBoundingClientRect = () => ({ top: 0, bottom: 1 });
-    try {
-      await act(async () => {
-        Transforms.select(editor, point(2, 0));
-        Transforms.select(baseline, point(2, 0));
-        methods.forEach(method => {
-          editor[method]('line');
-          baseline[method]('line');
-        });
-      });
-      expect(editor.children).toEqual(baseline.children);
-      expect(editor.selection).toEqual(baseline.selection);
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    } finally {
-      Range.prototype.getBoundingClientRect = originalRect;
-    }
-  }
-);
-
-test.each([
-  ['backward', point(2, 0), 'deleteBackward'],
-  ['forward', point(0, 6), 'deleteForward'],
-])(
-  'block deletion %s adjacent to a collection is not guarded',
-  async (_label, at, method) => {
-    const { editor } = await setup();
-    const baseline = createEditor();
-    baseline.isVoid = isCollection;
-    baseline.children = [paragraph('before'), collection, paragraph('after')];
-    await act(async () => {
-      Transforms.select(editor, at);
-      Transforms.select(baseline, at);
-      editor[method]('block');
-      baseline[method]('block');
-    });
-    expect(editor.children).toEqual(baseline.children);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  }
-);
-
-test('word deletion adjacent to a collection is not guarded', async () => {
+test('compound line deletion adjacent to a collection confirms once without partial edits', async () => {
   const { editor } = await setup();
-  const baseline = createEditor();
-  baseline.isVoid = isCollection;
-  baseline.children = [paragraph('before'), collection, paragraph('after')];
+  const before = JSON.stringify(editor.children);
   await act(async () => {
     Transforms.select(editor, point(2, 0));
-    Transforms.select(baseline, point(2, 0));
-    editor.deleteBackward('word');
-    baseline.deleteBackward('word');
+    editor.deleteBackward('line');
+    editor.deleteForward('line');
   });
-  expect(editor.children).toEqual(baseline.children);
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(JSON.stringify(editor.children)).toBe(before);
+  expect(dialog()).toBeInTheDocument();
+  await act(async () =>
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }))
+  );
+  expect(JSON.stringify(editor.children)).toBe(before);
 });
+
+test.each([
+  ['word backward', point(2, 0), 'deleteBackward', 'word'],
+  ['word forward', point(0, 6), 'deleteForward', 'word'],
+  ['line backward', point(2, 0), 'deleteBackward', 'line'],
+  ['line forward', point(0, 6), 'deleteForward', 'line'],
+  ['block backward', point(2, 0), 'deleteBackward', 'block'],
+  ['block forward', point(0, 6), 'deleteForward', 'block'],
+])(
+  '%s deletion adjacent to a collection is guarded',
+  async (_label, at, method, unit) => {
+    const { editor } = await setup();
+    const before = JSON.stringify(editor.children);
+    await act(async () => {
+      Transforms.select(editor, at);
+      editor[method](unit);
+    });
+    expect(JSON.stringify(editor.children)).toBe(before);
+    expect(dialog()).toBeInTheDocument();
+    await act(async () =>
+      fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }))
+    );
+    expect(JSON.stringify(editor.children)).toBe(before);
+  }
+);
 
 test.each(['selection', 'document'])(
   'confirmation fails closed when %s changes',
@@ -427,32 +396,63 @@ test.each(['selection', 'document'])(
   }
 );
 
-test('ordinary text deletion and expanded deletion do not prompt', async () => {
+test('ordinary text and collection-free expanded deletion do not prompt', async () => {
   const { editor } = await setup();
   await act(async () => Transforms.select(editor, point(0, 2)));
   await act(async () => editor.deleteBackward('character'));
   expect(editor.children[0]).toEqual(paragraph('bfore'));
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   await act(async () =>
-    Transforms.select(editor, { anchor: point(0, 1), focus: point(2, 2) })
+    Transforms.select(editor, { anchor: point(0, 1), focus: point(0, 4) })
   );
   await act(async () => editor.deleteFragment());
-  expect(editor.children.some(isCollection)).toBe(false);
+  expect(editor.children.some(isCollection)).toBe(true);
   expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 });
 
-test('multiline paste over expanded selection remains unguarded', async () => {
-  const { editor } = await setup();
-  await act(async () =>
-    Transforms.select(editor, { anchor: point(0, 1), focus: point(2, 2) })
-  );
-  const data = {
-    getData: type => (type === 'text/plain' ? 'first\nsecond' : ''),
-  };
-  await act(async () => editor.insertData(data));
-  expect(editor.children.some(isCollection)).toBe(false);
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-});
+test.each([
+  ['expanded deletion', editor => editor.deleteFragment()],
+  ['typing over selection', editor => editor.insertText('replacement')],
+  [
+    'pasting over selection',
+    editor =>
+      editor.insertData({
+        getData: type => (type === 'text/plain' ? 'pasted' : ''),
+      }),
+  ],
+])(
+  '%s containing a collection confirms before changing content',
+  async (_label, operation) => {
+    const { editor } = await setup();
+    const before = JSON.stringify(editor.children);
+    const selectRange = () =>
+      Transforms.select(editor, {
+        anchor: point(0, 1),
+        focus: point(2, 2),
+      });
+    await act(async () => {
+      selectRange();
+      operation(editor);
+    });
+    expect(JSON.stringify(editor.children)).toBe(before);
+    expect(dialog()).toBeInTheDocument();
+    await act(async () =>
+      fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }))
+    );
+    expect(JSON.stringify(editor.children)).toBe(before);
+
+    await act(async () => {
+      selectRange();
+      operation(editor);
+    });
+    await act(async () =>
+      fireEvent.click(
+        within(dialog()).getByRole('button', { name: 'Delete collection' })
+      )
+    );
+    expect(editor.children.some(isCollection)).toBe(false);
+  }
+);
 
 test('unmounting with an open confirmation discards the pending command', async () => {
   const { editor, unmount } = await setup();
@@ -489,6 +489,13 @@ test('inserted collection can be updated and deleted; late media updates are ign
   );
   await act(async () =>
     fireEvent.click(screen.getByRole('button', { name: 'Delete collection' }))
+  );
+  expect(dialog()).toBeInTheDocument();
+  expect(onChange.mock.lastCall[0].find(isCollection)).toBeDefined();
+  await act(async () =>
+    fireEvent.click(
+      within(dialog()).getByRole('button', { name: 'Delete collection' })
+    )
   );
   expect(onChange.mock.lastCall[0].find(isCollection)).toBeUndefined();
   act(() => lateUpdate(items));

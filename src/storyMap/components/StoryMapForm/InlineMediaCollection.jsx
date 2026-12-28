@@ -33,6 +33,20 @@ import EditableMedia from 'terraso-web-client/storyMap/components/StoryMapForm/E
 import { inlineCollectionItems } from 'terraso-web-client/storyMap/storyMapInlineMedia';
 import { MAX_CHAPTER_MEDIA_ITEMS } from 'terraso-web-client/storyMap/storyMapMediaUtils';
 
+const selectionIncludesCollection = editor => {
+  const { selection } = editor;
+  if (!selection || !Range.isExpanded(selection)) {
+    return false;
+  }
+  return Boolean(
+    Editor.nodes(editor, {
+      at: selection,
+      match: node => node.type === 'media-collection',
+      voids: true,
+    }).next().value
+  );
+};
+
 const isSelectionInList = editor => {
   if (!editor.selection) {
     return false;
@@ -52,29 +66,49 @@ export const InlineMediaToolbar = () => {
   const inList = isSelectionInList(editor);
 
   const pending = useRef(null);
+  const bypass = useRef(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [stale, setStale] = useState(false);
 
   useEffect(() => {
-    const { deleteBackward, deleteForward } = editor;
-    const guard =
+    const requestDeletion = (selection, execute) => {
+      pending.current = {
+        selection: JSON.parse(JSON.stringify(selection)),
+        document: JSON.stringify(editor.children),
+        execute: () => {
+          bypass.current = true;
+          try {
+            execute();
+          } finally {
+            bypass.current = false;
+          }
+        },
+      };
+      setStale(false);
+      setDialogOpen(true);
+    };
+    const guardDeletion =
       (original, direction) =>
       (...args) => {
+        if (bypass.current) {
+          return original(...args);
+        }
         if (pending.current) {
           return;
         }
         const selection = editor.selection;
-        if (
-          !selection ||
-          Range.isExpanded(selection) ||
-          !['character', 'block'].includes(args[0])
-        ) {
+        if (!selection) {
           return original(...args);
+        }
+        if (Range.isExpanded(selection)) {
+          if (selectionIncludesCollection(editor)) {
+            requestDeletion(selection, () => original(...args));
+          } else {
+            original(...args);
+          }
+          return;
         }
         const selected = Editor.void(editor, { at: selection });
-        if (args[0] === 'block' && selected?.[0].type !== 'media-collection') {
-          return original(...args);
-        }
         const adjacent =
           !selected &&
           (direction === 'backward'
@@ -85,26 +119,40 @@ export const InlineMediaToolbar = () => {
         if (target?.[0].type !== 'media-collection') {
           return original(...args);
         }
-        pending.current = {
-          selection: JSON.parse(JSON.stringify(selection)),
-          document: JSON.stringify(editor.children),
-          execute: () => original(...args),
-        };
-        setStale(false);
-        setDialogOpen(true);
+        requestDeletion(selection, () => original(...args));
       };
-    const guardedBackward = guard(deleteBackward, 'backward');
-    const guardedForward = guard(deleteForward, 'forward');
-    editor.deleteBackward = guardedBackward;
-    editor.deleteForward = guardedForward;
+    const guardSelectionReplacement =
+      original =>
+      (...args) => {
+        if (bypass.current) {
+          return original(...args);
+        }
+        if (pending.current) {
+          return;
+        }
+        if (!selectionIncludesCollection(editor)) {
+          return original(...args);
+        }
+        requestDeletion(editor.selection, () => original(...args));
+      };
+    const wrappers = [
+      ['deleteBackward', guardDeletion(editor.deleteBackward, 'backward')],
+      ['deleteForward', guardDeletion(editor.deleteForward, 'forward')],
+      ['deleteFragment', guardSelectionReplacement(editor.deleteFragment)],
+      ['insertText', guardSelectionReplacement(editor.insertText)],
+      ['insertData', guardSelectionReplacement(editor.insertData)],
+    ].map(([name, wrapped]) => {
+      const original = editor[name];
+      editor[name] = wrapped;
+      return [name, original, wrapped];
+    });
     return () => {
       pending.current = null;
-      if (editor.deleteBackward === guardedBackward) {
-        editor.deleteBackward = deleteBackward;
-      }
-      if (editor.deleteForward === guardedForward) {
-        editor.deleteForward = deleteForward;
-      }
+      wrappers.forEach(([name, original, wrapped]) => {
+        if (editor[name] === wrapped) {
+          editor[name] = original;
+        }
+      });
     };
   }, [editor]);
 
@@ -256,6 +304,8 @@ export const InlineMediaCollection = ({
     };
   }, []);
 
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+
   const currentPath = () => {
     if (!active.current) {
       return null;
@@ -279,12 +329,7 @@ export const InlineMediaCollection = ({
             <Button
               size={compact ? 'small' : 'medium'}
               variant="outlined"
-              onClick={() => {
-                const path = currentPath();
-                if (path) {
-                  Transforms.removeNodes(editor, { at: path });
-                }
-              }}
+              onClick={() => setDeleteDialogOpen(true)}
             >
               {t('storyMap.inline_media_delete')}
             </Button>
@@ -302,6 +347,21 @@ export const InlineMediaCollection = ({
             const path = currentPath();
             if (path) {
               Transforms.setNodes(editor, { presentation }, { at: path });
+            }
+          }}
+        />
+        <ConfirmationDialog
+          open={deleteDialogOpen}
+          title={t('storyMap.inline_media_delete_confirm_title')}
+          message={t('storyMap.inline_media_delete_confirm_message')}
+          confirmButtonLabel={t('storyMap.inline_media_delete')}
+          confirmButtonDestructive
+          onCancel={() => setDeleteDialogOpen(false)}
+          onConfirm={() => {
+            setDeleteDialogOpen(false);
+            const path = currentPath();
+            if (path) {
+              Transforms.removeNodes(editor, { at: path });
             }
           }}
         />
