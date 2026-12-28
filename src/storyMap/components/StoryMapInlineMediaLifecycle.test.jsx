@@ -112,8 +112,12 @@ const ChapterHarness = () => {
 
 const collectionNodes = chapter =>
   chapter.description.filter(node => node.type === 'media-collection');
+const confirmDelete = () =>
+  within(screen.getByRole('dialog')).getByRole('button', {
+    name: 'Delete collection',
+  });
 
-test('an empty inline collection is deleted without confirmation', async () => {
+test('an empty inline collection is deleted after confirmation', async () => {
   await render(
     <StoryMapConfigContextProvider
       baseConfig={{
@@ -145,8 +149,12 @@ test('an empty inline collection is deleted without confirmation', async () => {
     getComputedStyle(addButton).fontWeight
   );
   await act(async () => fireEvent.click(deleteButton));
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  await act(async () => fireEvent.click(confirmDelete()));
   await act(async () => fireEvent.click(screen.getByText('Flush edits')));
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  );
   expect(collectionNodes(currentConfig.chapters[0])).toEqual([]);
 });
 
@@ -218,7 +226,10 @@ test('deleting pending inline media removes it and undo restores an empty collec
       })
     )
   );
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  await act(async () => fireEvent.click(confirmDelete()));
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  );
   await act(async () => fireEvent.click(screen.getByText('Flush edits')));
 
   expect(collectionNodes(currentConfig.chapters[0])).toEqual([]);
@@ -324,6 +335,7 @@ test('saving and publishing after deleting one collection preserves only referen
       screen.getAllByRole('button', { name: 'Delete collection' })[0]
     )
   );
+  await act(async () => fireEvent.click(confirmDelete()));
   await act(async () => fireEvent.click(screen.getByText('Flush edits')));
   expect(
     screen.queryByRole('img', { name: 'Deleted inline image' })
@@ -404,6 +416,7 @@ test('a late media update cannot recreate a deleted collection', async () => {
   await act(async () =>
     fireEvent.click(screen.getByRole('button', { name: 'Delete collection' }))
   );
+  await act(async () => fireEvent.click(confirmDelete()));
   await act(async () => lateUpdate('saved-collection', [item]));
   await act(async () => fireEvent.click(screen.getByText('Flush edits')));
   expect(collectionNodes(currentConfig.chapters[0])).toEqual([]);
@@ -416,6 +429,7 @@ test('an update from a deleted collection cannot restore media after undo', asyn
   await act(async () =>
     fireEvent.click(screen.getByRole('button', { name: 'Delete collection' }))
   );
+  await act(async () => fireEvent.click(confirmDelete()));
   await act(async () => HistoryEditor.undo(mockEditor));
   await act(async () => oldUpdate([item]));
   await act(async () => fireEvent.click(screen.getByText('Flush edits')));
