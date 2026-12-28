@@ -15,7 +15,13 @@
  * along with this program. If not, see https://www.gnu.org/licenses/.
  */
 
-import { act, fireEvent, render, screen } from 'terraso-web-client/tests/utils';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from 'terraso-web-client/tests/utils';
 import { Transforms } from 'slate';
 import { useSlateStatic } from 'slate-react';
 
@@ -36,23 +42,22 @@ jest.mock(
 );
 
 const isCollection = element => element.type === 'media-collection';
-
-const CaptureEditor = ({ onEditor }) => {
+const CaptureEditor = ({ onEditor, guard = true }) => {
   onEditor(useSlateStatic());
-  return <InlineMediaToolbar />;
+  return guard ? <InlineMediaToolbar /> : null;
 };
-
 const Harness = ({
   onChange,
   onCollectionChange,
   value,
   onEditor = () => {},
+  guard = true,
 }) => (
   <RichTextEditor
     value={value || [{ type: 'paragraph', children: [{ text: 'Text' }] }]}
     onChange={onChange}
     isCustomVoidElement={isCollection}
-    customToolbar={<CaptureEditor onEditor={onEditor} />}
+    customToolbar={<CaptureEditor onEditor={onEditor} guard={guard} />}
     renderCustomElement={props =>
       isCollection(props.element) ? (
         <InlineMediaCollection
@@ -64,7 +69,6 @@ const Harness = ({
     }
   />
 );
-
 const paragraph = (text = '', marks = {}) => ({
   type: 'paragraph',
   children: [{ text, ...marks }],
@@ -75,32 +79,31 @@ const collection = {
   presentation: 'carousel',
   children: [{ text: '' }],
 };
-
-const insertAt = async (value, point) => {
-  let editor;
-  await render(
-    <Harness value={value} onChange={() => {}} onEditor={e => (editor = e)} />
-  );
-  if (point) {
-    act(() => Transforms.select(editor, point));
-  }
-  await act(async () => {
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Insert media collection' })
-    );
-  });
-  return editor.children;
-};
-
+const point = (block, offset) => ({ path: [block, 0], offset });
 const insertedCollection = expect.objectContaining({
   type: 'media-collection',
   presentation: 'carousel',
 });
+const insertAt = async (value, selection) => {
+  let editor;
+  await render(
+    <Harness value={value} onChange={() => {}} onEditor={e => (editor = e)} />
+  );
+  if (selection) {
+    act(() => Transforms.select(editor, selection));
+  }
+  await act(async () =>
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Insert media collection' })
+    )
+  );
+  return editor.children;
+};
 
 test('replaces only the selected empty paragraph, preserving other blank paragraphs', async () => {
   const result = await insertAt(
     [paragraph(), paragraph(), paragraph('after'), paragraph()],
-    { path: [1, 0], offset: 0 }
+    point(1, 0)
   );
   expect(result).toEqual([
     paragraph(),
@@ -120,10 +123,7 @@ test('without a selection replaces the final empty paragraph and leaves a follow
 });
 
 test('inserting beside a collection leaves an editable paragraph between collections', async () => {
-  const result = await insertAt([paragraph(), collection], {
-    path: [0, 0],
-    offset: 0,
-  });
+  const result = await insertAt([paragraph(), collection], point(0, 0));
   expect(result).toEqual([
     paragraph(),
     insertedCollection,
@@ -147,7 +147,6 @@ test('two sequential insertions preserve a paragraph for typing between collecti
     );
   await act(async () => insert());
   await act(async () => insert());
-
   expect(editor.children).toEqual([
     paragraph(),
     insertedCollection,
@@ -156,12 +155,12 @@ test('two sequential insertions preserve a paragraph for typing between collecti
     paragraph(),
   ]);
   expect(editor.selection).toEqual({
-    anchor: { path: [2, 0], offset: 0 },
-    focus: { path: [2, 0], offset: 0 },
+    anchor: point(2, 0),
+    focus: point(2, 0),
   });
   await act(async () => Transforms.insertText(editor, 'between'));
   expect(editor.children[2]).toEqual(paragraph('between'));
-  expect(editor.selection.anchor).toEqual({ path: [2, 0], offset: 7 });
+  expect(editor.selection.anchor).toEqual({ ...point(2, 0), offset: 7 });
 });
 
 test('inserting at the beginning leaves an editable paragraph before the collection', async () => {
@@ -186,7 +185,7 @@ test('inserting at the beginning leaves an editable paragraph before the collect
   ]);
 
   await act(async () => {
-    Transforms.select(editor, { path: [0, 0], offset: 0 });
+    Transforms.select(editor, point(0, 0));
     Transforms.insertText(editor, 'before');
   });
   expect(editor.children).toEqual([
@@ -247,10 +246,7 @@ test('does not allow inserting a collection inside a list', async () => {
 });
 
 test('inserting in a nonempty paragraph splits its text', async () => {
-  const result = await insertAt([paragraph('beforeafter')], {
-    path: [0, 0],
-    offset: 6,
-  });
+  const result = await insertAt([paragraph('beforeafter')], point(0, 6));
   expect(result).toEqual([
     paragraph('before'),
     insertedCollection,
@@ -259,12 +255,211 @@ test('inserting in a nonempty paragraph splits its text', async () => {
 });
 
 test('replacing a formatted empty paragraph does not transfer formatting', async () => {
-  const result = await insertAt([paragraph('', { bold: true })], {
-    path: [0, 0],
-    offset: 0,
-  });
+  const result = await insertAt([paragraph('', { bold: true })], point(0, 0));
   expect(result).toEqual([paragraph(), insertedCollection, paragraph()]);
   expect(result[1].children).toEqual([{ text: '' }]);
+});
+
+const setup = async () => {
+  let editor;
+  const view = await render(
+    <Harness
+      value={[paragraph('before'), collection, paragraph('after')]}
+      onChange={() => {}}
+      onEditor={e => (editor = e)}
+    />
+  );
+  return { editor, ...view };
+};
+const dialog = () => screen.getByRole('dialog');
+
+test.each([
+  ['backward', point(2, 0), 'deleteBackward'],
+  ['forward', point(0, 6), 'deleteForward'],
+  ['selected collection backward', point(1, 0), 'deleteBackward'],
+  ['selected collection forward', point(1, 0), 'deleteForward'],
+  [
+    'selected collection block backward',
+    point(1, 0),
+    'deleteBackward',
+    'block',
+  ],
+  ['selected collection block forward', point(1, 0), 'deleteForward', 'block'],
+])(
+  '%s deletion confirms, cancels and ignores repeats',
+  async (_label, at, method, unit = 'character') => {
+    const { editor } = await setup();
+    await act(async () => Transforms.select(editor, at));
+    const before = JSON.stringify(editor.children);
+    await act(async () => {
+      editor[method](unit);
+      editor[method](unit);
+    });
+    expect(JSON.stringify(editor.children)).toBe(before);
+    expect(dialog()).toBeInTheDocument();
+    await act(async () =>
+      fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }))
+    );
+    expect(JSON.stringify(editor.children)).toBe(before);
+    await act(async () => editor[method](unit));
+    await act(async () =>
+      fireEvent.click(
+        within(dialog()).getByRole('button', { name: 'Delete collection' })
+      )
+    );
+    expect(editor.children.some(isCollection)).toBe(false);
+    await act(async () => editor.undo());
+    expect(editor.children).toEqual([
+      paragraph('before'),
+      collection,
+      paragraph('after'),
+    ]);
+  }
+);
+
+test('a follow-up deletion while confirmation is pending cannot partially change text', async () => {
+  const { editor } = await setup();
+  await act(async () => Transforms.select(editor, point(2, 0)));
+  const before = JSON.stringify(editor.children);
+  await act(async () => {
+    editor.deleteBackward('character');
+    editor.deleteForward('line');
+  });
+  await act(async () =>
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }))
+  );
+  expect(JSON.stringify(editor.children)).toBe(before);
+});
+
+test('compound line deletion adjacent to a collection confirms once without partial edits', async () => {
+  const { editor } = await setup();
+  const before = JSON.stringify(editor.children);
+  await act(async () => {
+    Transforms.select(editor, point(2, 0));
+    editor.deleteBackward('line');
+    editor.deleteForward('line');
+  });
+  expect(JSON.stringify(editor.children)).toBe(before);
+  expect(dialog()).toBeInTheDocument();
+  await act(async () =>
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }))
+  );
+  expect(JSON.stringify(editor.children)).toBe(before);
+});
+
+test.each([
+  ['word backward', point(2, 0), 'deleteBackward', 'word'],
+  ['word forward', point(0, 6), 'deleteForward', 'word'],
+  ['line backward', point(2, 0), 'deleteBackward', 'line'],
+  ['line forward', point(0, 6), 'deleteForward', 'line'],
+  ['block backward', point(2, 0), 'deleteBackward', 'block'],
+  ['block forward', point(0, 6), 'deleteForward', 'block'],
+])(
+  '%s deletion adjacent to a collection is guarded',
+  async (_label, at, method, unit) => {
+    const { editor } = await setup();
+    const before = JSON.stringify(editor.children);
+    await act(async () => {
+      Transforms.select(editor, at);
+      editor[method](unit);
+    });
+    expect(JSON.stringify(editor.children)).toBe(before);
+    expect(dialog()).toBeInTheDocument();
+    await act(async () =>
+      fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }))
+    );
+    expect(JSON.stringify(editor.children)).toBe(before);
+  }
+);
+
+test.each(['selection', 'document'])(
+  'confirmation fails closed when %s changes',
+  async change => {
+    const { editor } = await setup();
+    await act(async () => Transforms.select(editor, point(2, 0)));
+    await act(async () => editor.deleteBackward('character'));
+    await act(async () => {
+      if (change === 'selection') {
+        Transforms.select(editor, point(0, 0));
+      } else {
+        Transforms.insertText(editor, '!', { at: point(0, 0) });
+      }
+    });
+    const before = JSON.stringify(editor.children);
+    await act(async () =>
+      fireEvent.click(
+        within(dialog()).getByRole('button', { name: 'Delete collection' })
+      )
+    );
+    expect(JSON.stringify(editor.children)).toBe(before);
+    expect(await screen.findByRole('status')).toHaveTextContent('not deleted');
+  }
+);
+
+test('ordinary text and collection-free expanded deletion do not prompt', async () => {
+  const { editor } = await setup();
+  await act(async () => Transforms.select(editor, point(0, 2)));
+  await act(async () => editor.deleteBackward('character'));
+  expect(editor.children[0]).toEqual(paragraph('bfore'));
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  await act(async () =>
+    Transforms.select(editor, { anchor: point(0, 1), focus: point(0, 4) })
+  );
+  await act(async () => editor.deleteFragment());
+  expect(editor.children.some(isCollection)).toBe(true);
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+});
+
+test.each([
+  ['expanded deletion', editor => editor.deleteFragment()],
+  ['typing over selection', editor => editor.insertText('replacement')],
+  [
+    'pasting over selection',
+    editor =>
+      editor.insertData({
+        getData: type => (type === 'text/plain' ? 'pasted' : ''),
+      }),
+  ],
+])(
+  '%s containing a collection confirms before changing content',
+  async (_label, operation) => {
+    const { editor } = await setup();
+    const before = JSON.stringify(editor.children);
+    const selectRange = () =>
+      Transforms.select(editor, {
+        anchor: point(0, 1),
+        focus: point(2, 2),
+      });
+    await act(async () => {
+      selectRange();
+      operation(editor);
+    });
+    expect(JSON.stringify(editor.children)).toBe(before);
+    expect(dialog()).toBeInTheDocument();
+    await act(async () =>
+      fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }))
+    );
+    expect(JSON.stringify(editor.children)).toBe(before);
+
+    await act(async () => {
+      selectRange();
+      operation(editor);
+    });
+    await act(async () =>
+      fireEvent.click(
+        within(dialog()).getByRole('button', { name: 'Delete collection' })
+      )
+    );
+    expect(editor.children.some(isCollection)).toBe(false);
+  }
+);
+
+test('unmounting with an open confirmation discards the pending command', async () => {
+  const { editor, unmount } = await setup();
+  await act(async () => Transforms.select(editor, point(2, 0)));
+  await act(async () => editor.deleteBackward('character'));
+  unmount();
+  expect(editor.children.some(isCollection)).toBe(true);
 });
 
 test('inserted collection can be updated and deleted; late media updates are ignored', async () => {
@@ -273,12 +468,11 @@ test('inserted collection can be updated and deleted; late media updates are ign
   await render(
     <Harness onChange={onChange} onCollectionChange={onCollectionChange} />
   );
-
-  await act(async () => {
+  await act(async () =>
     fireEvent.click(
       screen.getByRole('button', { name: 'Insert media collection' })
-    );
-  });
+    )
+  );
   const inserted = onChange.mock.lastCall[0].find(isCollection);
   expect(inserted).toMatchObject({ presentation: 'carousel' });
   expect(mockMediaProps.maxItems).toBe(MAX_CHAPTER_MEDIA_ITEMS);
@@ -289,17 +483,20 @@ test('inserted collection can be updated and deleted; late media updates are ign
   const items = [{ id: 'media' }];
   act(() => lateUpdate(items));
   expect(onCollectionChange).toHaveBeenCalledWith(inserted.collectionId, items);
-
-  await act(async () => {
-    mockMediaProps.onPresentationChange('gallery');
-  });
+  await act(async () => mockMediaProps.onPresentationChange('gallery'));
   expect(onChange.mock.lastCall[0].find(isCollection).presentation).toBe(
     'gallery'
   );
-
-  await act(async () => {
-    fireEvent.click(screen.getByRole('button', { name: 'Delete collection' }));
-  });
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Delete collection' }))
+  );
+  expect(dialog()).toBeInTheDocument();
+  expect(onChange.mock.lastCall[0].find(isCollection)).toBeDefined();
+  await act(async () =>
+    fireEvent.click(
+      within(dialog()).getByRole('button', { name: 'Delete collection' })
+    )
+  );
   expect(onChange.mock.lastCall[0].find(isCollection)).toBeUndefined();
   act(() => lateUpdate(items));
   expect(onCollectionChange).toHaveBeenCalledTimes(1);
