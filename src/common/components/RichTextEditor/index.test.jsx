@@ -645,3 +645,36 @@ test('RichTextEditor: toggleBlock wraps paragraph selection in a bulleted list',
     },
   ]);
 });
+
+test('RichTextEditor: block formatting preserves selections containing custom void blocks', () => {
+  Editor.nodes.mockImplementation(actualSlateEditor.nodes);
+  const editor = createEditor();
+  const originalIsVoid = editor.isVoid;
+  editor.isVoid = element =>
+    element.type === 'custom-block' || originalIsVoid(element);
+  const value = [
+    {
+      type: 'paragraph',
+      children: [{ text: 'Before' }],
+    },
+    {
+      type: 'custom-block',
+      children: [{ text: '' }],
+    },
+    {
+      type: 'paragraph',
+      children: [{ text: 'After' }],
+    },
+  ];
+  editor.children = value;
+  editor.selection = {
+    anchor: { path: [0, 0], offset: 0 },
+    focus: { path: [2, 0], offset: 5 },
+  };
+
+  setBlockType(editor, 'heading-one');
+  expect(editor.children).toEqual(value);
+
+  toggleBlock(editor, 'bulleted-list');
+  expect(editor.children).toEqual(value);
+});

@@ -216,12 +216,34 @@ const unwrapLists = editor => {
   });
 };
 
+const selectionIncludesVoid = editor => {
+  const { selection } = editor;
+  if (!selection) {
+    return false;
+  }
+  const [voidNode] = Editor.nodes(editor, {
+    at: selection,
+    match: node =>
+      !Editor.isEditor(node) &&
+      SlateElement.isElement(node) &&
+      editor.isVoid(node),
+    voids: true,
+  });
+  return Boolean(voidNode);
+};
+
 export const setBlockType = (editor, format) => {
+  if (selectionIncludesVoid(editor)) {
+    return;
+  }
   unwrapLists(editor);
   Transforms.setNodes(editor, { type: format });
 };
 
 export const toggleBlock = (editor, format) => {
+  if (selectionIncludesVoid(editor)) {
+    return;
+  }
   const isActive = isBlockActive(editor, format);
 
   unwrapLists(editor);
