@@ -19,6 +19,8 @@ import i18n from 'i18next';
 
 export const MEDIA_ASPECT_RATIO = 16 / 9;
 export const MAX_CHAPTER_MEDIA_ITEMS = 6;
+export const GALLERY_ITEM_DRAG_TYPE =
+  'application/x-terraso-gallery-media-item';
 
 export const isGalleryPresentation = (presentation, itemCount) =>
   presentation === 'gallery' && itemCount > 1;

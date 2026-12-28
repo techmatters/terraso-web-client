@@ -15,7 +15,13 @@
  * along with this program. If not, see https://www.gnu.org/licenses/.
  */
 
-import { act, fireEvent, render, screen } from 'terraso-web-client/tests/utils';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from 'terraso-web-client/tests/utils';
 import { Editor, Transforms } from 'slate';
 import { HistoryEditor } from 'slate-history';
 import * as api from 'terraso-client-shared/terrasoApi/api';
@@ -27,6 +33,7 @@ import {
   useStoryMapConfigDataContext,
   useStoryMapMediaContext,
 } from 'terraso-web-client/storyMap/components/StoryMapForm/storyMapConfigContext';
+import { GALLERY_ITEM_DRAG_TYPE } from 'terraso-web-client/storyMap/storyMapMediaUtils';
 import { updateStoryMap } from 'terraso-web-client/storyMap/storyMapService';
 
 jest.mock('terraso-client-shared/terrasoApi/api');
@@ -120,11 +127,11 @@ const ChapterHarness = () => {
   );
 };
 
-const setup = async () => {
+const setup = async (chapterConfig = chapter) => {
   api.request.mockReset();
   await render(
     <StoryMapConfigContextProvider
-      baseConfig={{ chapters: [chapter], dataLayers: {} }}
+      baseConfig={{ chapters: [chapterConfig], dataLayers: {} }}
       storyMap={{ id: 'story-1', memberships: [] }}
     >
       <ChapterHarness />
@@ -146,6 +153,13 @@ test('deleting populated media preserves the other collection through draft, pub
   await act(async () =>
     fireEvent.click(
       screen.getAllByRole('button', { name: 'Delete collection' })[1]
+    )
+  );
+  await act(async () =>
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Delete collection',
+      })
     )
   );
   await act(async () => fireEvent.click(screen.getByText('Flush edits')));
@@ -186,6 +200,34 @@ test('deleting populated media preserves the other collection through draft, pub
   expect(screen.getByRole('status')).toHaveTextContent('previous media');
 });
 
+test('undoing deletion of an empty collection does not warn about lost media', async () => {
+  await setup({
+    ...chapter,
+    description: [
+      { type: 'paragraph', children: [{ text: 'Before' }] },
+      block('empty-collection'),
+      { type: 'paragraph', children: [{ text: 'After' }] },
+    ],
+    mediaItems: [header],
+  });
+  await act(async () =>
+    fireEvent.click(screen.getByRole('button', { name: 'Delete collection' }))
+  );
+  await act(async () =>
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: 'Delete collection',
+      })
+    )
+  );
+  expect(collectionIds(currentConfig.chapters[0].description)).toEqual([]);
+  await act(async () => HistoryEditor.undo(mockEditor));
+  expect(collectionIds(currentConfig.chapters[0].description)).toEqual([
+    'empty-collection',
+  ]);
+  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+});
+
 const clipboard = () => {
   const data = {};
   return {
@@ -195,6 +237,68 @@ const clipboard = () => {
     types: [],
   };
 };
+
+test('gallery drag dropped on chapter text is cancelled without changing content', async () => {
+  await setup();
+  const textbox = screen.getByRole('textbox', { name: 'Chapter description' });
+  const before = JSON.stringify(mockEditor.children);
+  const dataTransfer = {
+    types: [GALLERY_ITEM_DRAG_TYPE],
+    getData: jest.fn(() => '0'),
+    setData: jest.fn(),
+  };
+  await act(async () => {
+    expect(fireEvent.dragOver(textbox, { dataTransfer })).toBe(false);
+    fireEvent.drop(textbox, { dataTransfer });
+  });
+  expect(JSON.stringify(mockEditor.children)).toBe(before);
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'within their own gallery'
+  );
+});
+
+test('editor notices clear on the next edit and after the timeout', async () => {
+  jest.useFakeTimers();
+  try {
+    await setup();
+    const textbox = screen.getByRole('textbox', {
+      name: 'Chapter description',
+    });
+    Object.defineProperty(textbox, 'isContentEditable', { value: true });
+    const data = clipboard();
+    await act(async () => {
+      Transforms.select(mockEditor, {
+        anchor: Editor.start(mockEditor, [0]),
+        focus: Editor.end(mockEditor, [2]),
+      });
+      fireEvent.copy(textbox, { clipboardData: data });
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Only text was copied'
+    );
+    await act(async () => {
+      Transforms.insertText(mockEditor, '!', {
+        at: Editor.start(mockEditor, [0]),
+      });
+    });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+
+    await act(async () => {
+      Transforms.select(mockEditor, {
+        anchor: Editor.start(mockEditor, [0]),
+        focus: Editor.end(mockEditor, [2]),
+      });
+      fireEvent.copy(textbox, { clipboardData: data });
+    });
+    expect(screen.getByRole('status')).toBeInTheDocument();
+    await act(async () => {
+      jest.advanceTimersByTime(6000);
+    });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  } finally {
+    jest.useRealTimers();
+  }
+});
 
 test('mixed copy, cut and drag never copy collection controls or remove content', async () => {
   await setup();

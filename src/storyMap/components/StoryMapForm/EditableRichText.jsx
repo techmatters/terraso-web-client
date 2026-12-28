@@ -15,11 +15,11 @@
  * along with this program. If not, see https://www.gnu.org/licenses/.
  */
 
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Editor } from 'slate';
 import { useSlateStatic } from 'slate-react';
-import { FormHelperText } from '@mui/material';
+import { Alert } from '@mui/material';
 
 import { fragmentTextExcluding } from 'terraso-web-client/common/components/RichTextEditor/fragmentText';
 import RichTextEditor from 'terraso-web-client/common/components/RichTextEditor/index';
@@ -28,6 +28,7 @@ import {
   InlineMediaToolbar,
 } from 'terraso-web-client/storyMap/components/StoryMapForm/InlineMediaCollection';
 import { collectInlineCollectionIds } from 'terraso-web-client/storyMap/storyMapInlineMedia';
+import { GALLERY_ITEM_DRAG_TYPE } from 'terraso-web-client/storyMap/storyMapMediaUtils';
 
 const isInlineMediaCollection = element => element?.type === 'media-collection';
 
@@ -44,7 +45,11 @@ const copyTextWithoutCollections = (event, editor) => {
   }
 
   const fragment = Editor.fragment(editor, editor.selection);
-  const plainText = fragmentTextExcluding(fragment, isInlineMediaCollection);
+  const plainText = fragmentTextExcluding(
+    fragment,
+    isInlineMediaCollection,
+    node => node.type === 'link'
+  );
   event.preventDefault();
   event.clipboardData.setData('text/plain', plainText);
   return true;
@@ -69,6 +74,21 @@ const CaptureEditor = ({ editorRef }) => {
 const EditableRichText = props => {
   const { t } = useTranslation();
   const [editorNotice, setEditorNotice] = useState('');
+  const noticeTimeout = useRef(null);
+  const clearNotice = useCallback(() => {
+    clearTimeout(noticeTimeout.current);
+    noticeTimeout.current = null;
+    setEditorNotice('');
+  }, []);
+  const showNotice = useCallback(message => {
+    clearTimeout(noticeTimeout.current);
+    setEditorNotice(message);
+    noticeTimeout.current = setTimeout(() => {
+      noticeTimeout.current = null;
+      setEditorNotice('');
+    }, 6000);
+  }, []);
+  useEffect(() => () => clearTimeout(noticeTimeout.current), []);
   const editorRef = useRef(null);
   const {
     label,
@@ -91,22 +111,28 @@ const EditableRichText = props => {
       : normalized;
   }, [value]);
   const previousCollections = useRef(collectInlineCollectionIds(value));
-  const deletedCollections = useRef(new Set());
+  const deletedCollections = useRef(new Map());
   const onDescriptionChange = nextValue => {
+    const previous = previousCollections.current;
     const nextCollections = collectInlineCollectionIds(nextValue);
-    const removed = [...previousCollections.current].filter(
-      id => !nextCollections.has(id)
+    const removed = [...previous].filter(id => !nextCollections.has(id));
+    const removedIds = new Set(removed);
+    const removedWithMedia = new Set(
+      (chapter?.mediaItems || [])
+        .map(item => item.inlineCollectionId)
+        .filter(id => id && removedIds.has(id))
+    );
+    removed.forEach(id =>
+      deletedCollections.current.set(id, removedWithMedia.has(id))
     );
     const restored = [...nextCollections].some(
-      id =>
-        !previousCollections.current.has(id) &&
-        deletedCollections.current.has(id)
+      id => !previous.has(id) && deletedCollections.current.get(id)
     );
     previousCollections.current = nextCollections;
+    clearNotice();
     onChange(nextValue);
-    removed.forEach(id => deletedCollections.current.add(id));
     if (restored) {
-      setEditorNotice(t('storyMap.inline_media_undo_empty'));
+      showNotice(t('storyMap.inline_media_undo_empty'));
     }
   };
 
@@ -118,12 +144,12 @@ const EditableRichText = props => {
 
   const onCopy = (event, editor) => {
     if (copyTextWithoutCollections(event, editor)) {
-      setEditorNotice(t('storyMap.inline_media_copy_text_only'));
+      showNotice(t('storyMap.inline_media_copy_text_only'));
     }
   };
   const onCut = (event, editor) => {
     if (copyTextWithoutCollections(event, editor)) {
-      setEditorNotice(t('storyMap.inline_media_cut_blocked'));
+      showNotice(t('storyMap.inline_media_cut_blocked'));
     }
   };
 
@@ -138,12 +164,30 @@ const EditableRichText = props => {
     if (selectionContainsCollection(editorRef.current)) {
       event.preventDefault();
       event.stopPropagation();
-      setEditorNotice(t('storyMap.inline_media_drag_blocked'));
+      showNotice(t('storyMap.inline_media_drag_blocked'));
+    }
+  };
+  const onGalleryDragCapture = event => {
+    const types = Array.from(event.dataTransfer?.types || []);
+    if (!types.includes(GALLERY_ITEM_DRAG_TYPE)) {
+      return;
+    }
+    if (event.target.closest?.('[data-gallery-media-collection]')) {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.type === 'drop') {
+      showNotice(t('storyMap.inline_media_gallery_drag_outside'));
     }
   };
 
   return (
-    <div onDragStartCapture={onDragStartCapture}>
+    <div
+      onDragStartCapture={onDragStartCapture}
+      onDragOverCapture={onGalleryDragCapture}
+      onDropCapture={onGalleryDragCapture}
+    >
       <RichTextEditor
         addContainer
         containerSx={{ bgcolor: 'transparent', color: 'inherit' }}
@@ -164,7 +208,20 @@ const EditableRichText = props => {
         }
       />
       {editorNotice && (
-        <FormHelperText role="status">{editorNotice}</FormHelperText>
+        <Alert
+          role="status"
+          severity="info"
+          onClose={clearNotice}
+          sx={{
+            bottom: 16,
+            left: '50%',
+            position: 'fixed',
+            transform: 'translateX(-50%)',
+            zIndex: theme => theme.zIndex.snackbar,
+          }}
+        >
+          {editorNotice}
+        </Alert>
       )}
     </div>
   );

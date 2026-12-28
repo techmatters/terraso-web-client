@@ -34,6 +34,7 @@ import {
   CarouselPresentation,
   GalleryPresentation,
 } from 'terraso-web-client/storyMap/components/StoryMapMedia';
+import { GALLERY_ITEM_DRAG_TYPE } from 'terraso-web-client/storyMap/storyMapMediaUtils';
 import { STORY_MAP_THEME_OPTIONS } from 'terraso-web-client/storyMap/storyMapThemeUtils';
 
 import { STORY_MAP_MEDIA_MAX_SIZE } from 'terraso-web-client/config';
@@ -1461,6 +1462,61 @@ test('StoryMapMediaEditor: switches presentation while sharing contextual media 
   fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
   fireEvent.click(screen.getByRole('button', { name: 'Open image media 2' }));
   expect(screen.getByRole('dialog')).toBeInTheDocument();
+});
+
+test('GalleryPresentation: drag reorder stays within its own gallery', async () => {
+  const items = INITIAL_CHAPTER.mediaItems.slice(0, 2);
+  const onFirstReorder = jest.fn();
+  const onSecondReorder = jest.fn();
+  await render(
+    <>
+      <GalleryPresentation items={items} onItemsReorder={onFirstReorder} />
+      <GalleryPresentation items={items} onItemsReorder={onSecondReorder} />
+    </>
+  );
+  const [firstGallery, secondGallery] = screen.getAllByTestId(
+    'gallery-media-collection'
+  );
+  const firstTile = within(firstGallery)
+    .getByRole('button', { name: 'Open image media 1' })
+    .closest('[data-gallery-media-tile]');
+  const secondMedia = within(firstGallery).getByRole('button', {
+    name: 'Open image media 2',
+  });
+  const otherGalleryMedia = within(secondGallery).getByRole('button', {
+    name: 'Open image media 1',
+  });
+  let draggedIndex = '0';
+  const dataTransfer = {
+    effectAllowed: 'uninitialized',
+    dropEffect: 'none',
+    types: [],
+    getData: jest.fn(type =>
+      type === GALLERY_ITEM_DRAG_TYPE ? draggedIndex : ''
+    ),
+    setData: jest.fn((type, value) => {
+      if (type === GALLERY_ITEM_DRAG_TYPE) {
+        draggedIndex = value;
+      }
+    }),
+    setDragImage: jest.fn(),
+  };
+
+  fireEvent.dragStart(firstTile, { dataTransfer });
+  expect(dataTransfer.setData).toHaveBeenCalledWith(
+    GALLERY_ITEM_DRAG_TYPE,
+    '0'
+  );
+  fireEvent.dragOver(otherGalleryMedia, { dataTransfer });
+  expect(within(secondGallery).queryByText('Drop here')).toBeNull();
+  fireEvent.drop(otherGalleryMedia, { dataTransfer });
+  expect(onSecondReorder).not.toHaveBeenCalled();
+  expect(onFirstReorder).not.toHaveBeenCalled();
+
+  fireEvent.dragOver(secondMedia, { dataTransfer });
+  expect(within(firstGallery).getByText('Drop here')).toBeInTheDocument();
+  fireEvent.drop(secondMedia, { dataTransfer });
+  expect(onFirstReorder).toHaveBeenCalledWith(0, 1);
 });
 
 test('StoryMapMediaEditor: shows a muted first-frame video preview in Gallery', async () => {

@@ -33,6 +33,7 @@ import {
 import MediaPreview from 'terraso-web-client/storyMap/components/MediaPreview';
 import MediaViewer from 'terraso-web-client/storyMap/components/MediaViewer';
 import {
+  GALLERY_ITEM_DRAG_TYPE,
   getMediaKind as mediaKind,
   getMediaLabel as mediaLabel,
 } from 'terraso-web-client/storyMap/storyMapMediaUtils';
@@ -88,6 +89,7 @@ const GalleryPresentation = ({
     setDropTargetIndex(null);
   };
   const onDragStart = (event, index) => {
+    event.stopPropagation();
     clearDrag();
     const tile = event.currentTarget;
     const tileBounds = tile.getBoundingClientRect();
@@ -119,7 +121,7 @@ const GalleryPresentation = ({
       }
     }
     event.dataTransfer.effectAllowed = 'move';
-    event.dataTransfer.setData('text/plain', String(index));
+    event.dataTransfer.setData(GALLERY_ITEM_DRAG_TYPE, String(index));
     event.dataTransfer.setDragImage(
       dragImage,
       Math.round(event.clientX - tileBounds.left),
@@ -128,11 +130,15 @@ const GalleryPresentation = ({
     setDragSourceIndex(index);
   };
   const onDrop = (event, destinationIndex) => {
+    event.stopPropagation();
+    if (!onItemsReorder || dragSourceIndex === null) {
+      return;
+    }
     event.preventDefault();
-    const sourceIndex = Number(event.dataTransfer.getData('text/plain'));
+    const sourceIndex = Number(
+      event.dataTransfer.getData(GALLERY_ITEM_DRAG_TYPE)
+    );
     if (
-      onItemsReorder &&
-      dragSourceIndex !== null &&
       sourceIndex === dragSourceIndex &&
       sourceIndex >= 0 &&
       sourceIndex < items.length &&
@@ -143,7 +149,8 @@ const GalleryPresentation = ({
     clearDrag();
   };
   const onDragOver = (event, index) => {
-    if (onItemsReorder) {
+    event.stopPropagation();
+    if (onItemsReorder && dragSourceIndex !== null) {
       event.preventDefault();
       event.dataTransfer.dropEffect = 'move';
       setDropTargetIndex(index);
@@ -162,7 +169,10 @@ const GalleryPresentation = ({
         data-gallery-media-tile
         draggable={Boolean(onItemsReorder)}
         key={item.id || item.contentId || index}
-        onDragEnd={clearDrag}
+        onDragEnd={event => {
+          event.stopPropagation();
+          clearDrag();
+        }}
         onDragStart={event => onDragStart(event, index)}
         spacing={0}
         sx={{
@@ -244,6 +254,7 @@ const GalleryPresentation = ({
   return (
     <AudioWaveformProvider>
       <Stack
+        data-gallery-media-collection="true"
         data-testid="gallery-media-collection"
         ref={mediaRef}
         spacing={renderItemActions ? 0.5 : 1.5}
