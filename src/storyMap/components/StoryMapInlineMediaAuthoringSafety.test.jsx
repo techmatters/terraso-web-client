@@ -220,8 +220,10 @@ test('undoing deletion of an empty collection does not warn about lost media', a
       })
     )
   );
+  await act(async () => fireEvent.click(screen.getByText('Flush edits')));
   expect(collectionIds(currentConfig.chapters[0].description)).toEqual([]);
   await act(async () => HistoryEditor.undo(mockEditor));
+  await act(async () => fireEvent.click(screen.getByText('Flush edits')));
   expect(collectionIds(currentConfig.chapters[0].description)).toEqual([
     'empty-collection',
   ]);
