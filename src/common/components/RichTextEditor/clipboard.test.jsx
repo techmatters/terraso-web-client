@@ -95,6 +95,46 @@ test.each(['application/x-slate-fragment', 'html-embedded'])(
   }
 );
 
+test('media-bearing Slate fragments preserve nested block and inline text boundaries', async () => {
+  const { editor, paste } = await setup();
+  const encoded = encode([
+    {
+      type: 'paragraph',
+      children: [
+        { text: 'See ' },
+        {
+          type: 'link',
+          url: 'https://example.com',
+          children: [{ text: 'link' }],
+        },
+        { text: '.' },
+      ],
+    },
+    {
+      type: 'bulleted-list',
+      children: [
+        {
+          type: 'list-item',
+          children: [{ type: 'paragraph', children: [{ text: 'One' }] }],
+        },
+        {
+          type: 'list-item',
+          children: [{ type: 'paragraph', children: [{ text: 'Two' }] }],
+        },
+      ],
+    },
+    collection,
+    paragraph('After'),
+  ]);
+  await paste({
+    'application/x-slate-fragment': encoded,
+    'text/plain': 'Controls',
+  });
+  expect(
+    editor.children.map((_, index) => Editor.string(editor, [index]))
+  ).toEqual(['See link.', 'One', 'Two', 'After']);
+});
+
 test('HTML paste removes collection controls but keeps ordinary text', async () => {
   const { editor, paste } = await setup();
   await paste({

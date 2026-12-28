@@ -274,7 +274,7 @@ export const isContentChangeOperation = operation =>
 
 // Clipboard fragments are untrusted. Extract only text from media-bearing Slate
 // fragments rather than importing collection identities or rendered controls.
-const clipboardFragmentText = data => {
+const clipboardFragmentText = (data, isInline) => {
   const html = data.getData('text/html');
   const parsed = html
     ? new DOMParser().parseFromString(html, 'text/html')
@@ -308,7 +308,8 @@ const clipboardFragmentText = data => {
     }
     return fragmentTextExcluding(
       fragment,
-      node => node?.type === 'media-collection'
+      node => node?.type === 'media-collection',
+      isInline
     );
   } catch {
     // Do not hand malformed Slate fragments to Slate's decoder.
@@ -331,7 +332,7 @@ const withInlines = editor => {
   };
 
   editor.insertData = data => {
-    const safeText = clipboardFragmentText(data);
+    const safeText = clipboardFragmentText(data, node => editor.isInline(node));
     if (safeText !== null) {
       if (safeText) {
         insertData({

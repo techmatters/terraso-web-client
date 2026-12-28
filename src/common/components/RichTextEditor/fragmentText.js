@@ -15,7 +15,11 @@
  * along with this program. If not, see https://www.gnu.org/licenses/.
  */
 
-export const fragmentTextExcluding = (fragment, exclude) => {
+export const fragmentTextExcluding = (
+  fragment,
+  exclude,
+  isInline = () => false
+) => {
   const text = node => {
     if (!node || typeof node !== 'object' || exclude(node)) {
       return '';
@@ -23,7 +27,22 @@ export const fragmentTextExcluding = (fragment, exclude) => {
     if (typeof node.text === 'string') {
       return node.text;
     }
-    return Array.isArray(node.children) ? node.children.map(text).join('') : '';
+    if (!Array.isArray(node.children)) {
+      return '';
+    }
+    return node.children.reduce((result, child, index) => {
+      const childText = text(child);
+      if (index === 0) {
+        return childText;
+      }
+      const previous = node.children[index - 1];
+      const previousIsInline =
+        typeof previous.text === 'string' || isInline(previous);
+      const childIsInline = typeof child.text === 'string' || isInline(child);
+      return `${result}${
+        previousIsInline || childIsInline ? '' : '\n'
+      }${childText}`;
+    }, '');
   };
 
   return fragment
