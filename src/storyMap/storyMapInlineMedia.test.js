@@ -70,6 +70,11 @@ test('replacing one inline collection preserves other media and supplied order',
 
   expect(result).not.toBe(chapter);
   expect(result.title).toBe('Chapter');
+  expect(result.mediaItems).toEqual([
+    header,
+    ...items.map(item => ({ ...item, inlineCollectionId: 'a' })),
+    other,
+  ]);
   expect(chapterHeaderMediaItems(result)).toEqual([header]);
   expect(inlineCollectionItems(result, 'b')).toEqual([other]);
   expect(inlineCollectionItems(result, 'a')).toEqual(
@@ -83,6 +88,21 @@ test('replacing one inline collection preserves other media and supplied order',
       'b'
     )
   ).toEqual([other]);
+});
+
+test('replacing the first collection keeps its items ahead of later collections', () => {
+  const first = { id: 'a-1', inlineCollectionId: 'a' };
+  const second = { id: 'b-1', inlineCollectionId: 'b' };
+  const chapter = { mediaItems: [first, second] };
+
+  expect(
+    replaceInlineCollectionItems(chapter, 'a', [
+      { ...first, altText: 'Updated' },
+    ])
+  ).toEqual([
+    { ...first, altText: 'Updated', inlineCollectionId: 'a' },
+    second,
+  ]);
 });
 
 test('legacy media is retained as header media unless mediaItems explicitly replaces it', () => {

@@ -61,9 +61,25 @@ export const inlineCollectionItems = (chapter, collectionId) =>
     item => item.inlineCollectionId === collectionId
   );
 
-export const replaceInlineCollectionItems = (chapter, collectionId, items) => [
-  ...chapterMediaItems(chapter).filter(
+export const replaceInlineCollectionItems = (chapter, collectionId, items) => {
+  const mediaItems = chapterMediaItems(chapter);
+  const firstCollectionIndex = mediaItems.findIndex(
+    item => item.inlineCollectionId === collectionId
+  );
+  const otherMediaItems = mediaItems.filter(
     item => item.inlineCollectionId !== collectionId
-  ),
-  ...items.map(item => ({ ...item, inlineCollectionId: collectionId })),
-];
+  );
+  const collectionItems = items.map(item => ({
+    ...item,
+    inlineCollectionId: collectionId,
+  }));
+
+  if (firstCollectionIndex === -1) {
+    return [...otherMediaItems, ...collectionItems];
+  }
+  return [
+    ...otherMediaItems.slice(0, firstCollectionIndex),
+    ...collectionItems,
+    ...otherMediaItems.slice(firstCollectionIndex),
+  ];
+};
