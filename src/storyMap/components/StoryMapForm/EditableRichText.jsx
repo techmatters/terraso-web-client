@@ -21,7 +21,7 @@ import { Editor } from 'slate';
 import { useSlateStatic } from 'slate-react';
 import { Alert } from '@mui/material';
 
-import { fragmentTextExcluding } from 'terraso-web-client/common/components/RichTextEditor/fragmentText';
+import { writeFragmentToClipboard } from 'terraso-web-client/common/components/RichTextEditor/fragmentText';
 import RichTextEditor from 'terraso-web-client/common/components/RichTextEditor/index';
 import {
   InlineMediaCollection,
@@ -39,19 +39,18 @@ const selectionContainsCollection = editor =>
   editor?.selection &&
   Editor.fragment(editor, editor.selection).some(hasCollection);
 
-const copyTextWithoutCollections = (event, editor) => {
+const copyWithoutCollections = (event, editor) => {
   if (!selectionContainsCollection(editor)) {
     return false;
   }
-
   const fragment = Editor.fragment(editor, editor.selection);
-  const plainText = fragmentTextExcluding(
+  event.preventDefault();
+  writeFragmentToClipboard(
+    event.clipboardData,
     fragment,
     isInlineMediaCollection,
     node => node.type === 'link'
   );
-  event.preventDefault();
-  event.clipboardData.setData('text/plain', plainText);
   return true;
 };
 
@@ -143,12 +142,12 @@ const EditableRichText = props => {
   );
 
   const onCopy = (event, editor) => {
-    if (copyTextWithoutCollections(event, editor)) {
-      showNotice(t('storyMap.inline_media_copy_text_only'));
+    if (selectionContainsCollection(editor)) {
+      showNotice(t('storyMap.inline_media_copy_collections_omitted'));
     }
   };
   const onCut = (event, editor) => {
-    if (copyTextWithoutCollections(event, editor)) {
+    if (copyWithoutCollections(event, editor)) {
       showNotice(t('storyMap.inline_media_cut_blocked'));
     }
   };

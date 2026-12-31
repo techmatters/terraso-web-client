@@ -276,7 +276,7 @@ test('editor notices clear on the next edit and after the timeout', async () => 
       fireEvent.copy(textbox, { clipboardData: data });
     });
     expect(screen.getByRole('status')).toHaveTextContent(
-      'Only text was copied'
+      'Media collections were not copied'
     );
     await act(async () => {
       Transforms.insertText(mockEditor, '!', {
@@ -317,8 +317,18 @@ test('mixed copy, cut and drag never copy collection controls or remove content'
   expect(data.getData('text/plain')).toContain('Before');
   expect(data.getData('text/plain')).toContain('Between');
   expect(data.getData('text/plain')).not.toContain('Delete collection');
-  expect(data.getData('application/x-slate-fragment')).toBe('');
-  expect(screen.getByRole('status')).toHaveTextContent('Only text was copied');
+  const copiedFragment = data.getData('application/x-slate-fragment');
+  expect(copiedFragment).not.toBe('');
+  const copiedContent = JSON.stringify(
+    JSON.parse(decodeURIComponent(window.atob(copiedFragment)))
+  );
+  expect(copiedContent).toContain('Before');
+  expect(copiedContent).toContain('Between');
+  expect(copiedContent).not.toContain('first-collection');
+  expect(copiedContent).not.toContain('Delete collection');
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Media collections were not copied'
+  );
   await act(async () => fireEvent.cut(textbox, { clipboardData: data }));
   expect(mockEditor.children).toEqual(chapter.description);
   expect(screen.getByRole('status')).toHaveTextContent(
