@@ -97,9 +97,7 @@ test('copying a mixed selection preserves rich formatting without media controls
   expect(clipboard.getData('text/html')).toBe('');
   const encoded = clipboard.getData('application/x-slate-fragment');
   expect(encoded).toBeTruthy();
-  const fragment = JSON.parse(
-    decodeURIComponent(window.atob(encoded))
-  );
+  const fragment = JSON.parse(decodeURIComponent(window.atob(encoded)));
   expect(fragment[0].children[0]).toEqual({ text: 'Before', bold: true });
   expect(JSON.stringify(fragment)).not.toContain('group-1');
   expect(screen.getByRole('status')).toHaveTextContent(
