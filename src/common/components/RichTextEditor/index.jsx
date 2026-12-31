@@ -67,6 +67,10 @@ import {
 import { withProps } from 'terraso-web-client/react-hoc';
 
 import ExternalLink from 'terraso-web-client/common/components/ExternalLink';
+import {
+  fragmentTextExcluding,
+  writeFragmentToClipboard,
+} from 'terraso-web-client/common/components/RichTextEditor/fragmentText';
 import Toolbar from 'terraso-web-client/common/components/RichTextEditor/Toolbar';
 import { deserialize } from 'terraso-web-client/common/components/RichTextEditor/utils';
 import {
@@ -216,6 +220,9 @@ const unwrapLists = editor => {
   });
 };
 
+const isVoidNode = (editor, node) =>
+  !Editor.isEditor(node) && SlateElement.isElement(node) && editor.isVoid(node);
+
 const selectionIncludesVoid = editor => {
   const { selection } = editor;
   if (!selection) {
@@ -223,13 +230,28 @@ const selectionIncludesVoid = editor => {
   }
   const [voidNode] = Editor.nodes(editor, {
     at: selection,
-    match: node =>
-      !Editor.isEditor(node) &&
-      SlateElement.isElement(node) &&
-      editor.isVoid(node),
+    match: node => isVoidNode(editor, node),
     voids: true,
   });
   return Boolean(voidNode);
+};
+
+const copyFragmentExcludingVoids = (event, editor) => {
+  if (!selectionIncludesVoid(editor)) {
+    return false;
+  }
+  const fragment = Editor.fragment(editor, editor.selection);
+  event.preventDefault();
+  writeFragmentToClipboard(
+    event.clipboardData,
+    fragment,
+    node => isVoidNode(editor, node),
+    node =>
+      !Editor.isEditor(node) &&
+      SlateElement.isElement(node) &&
+      editor.isInline(node)
+  );
+  return true;
 };
 
 export const setBlockType = (editor, format) => {
@@ -271,6 +293,51 @@ export const toggleBlock = (editor, format) => {
 export const isContentChangeOperation = operation =>
   operation.type !== 'set_selection';
 
+// Clipboard fragments are untrusted. Extract only text from media-bearing Slate
+// fragments rather than importing collection identities or rendered controls.
+const clipboardFragmentText = (data, isInline) => {
+  const html = data.getData('text/html');
+  const parsed = html
+    ? new DOMParser().parseFromString(html, 'text/html')
+    : null;
+  const encoded =
+    data.getData('application/x-slate-fragment') ||
+    parsed
+      ?.querySelector('[data-slate-fragment]')
+      ?.getAttribute('data-slate-fragment');
+  if (!encoded) {
+    return null;
+  }
+
+  try {
+    const fragment = JSON.parse(decodeURIComponent(window.atob(encoded)));
+    const containsMedia = node =>
+      node &&
+      typeof node === 'object' &&
+      (node.type === 'media-collection' ||
+        (Array.isArray(node.children) && node.children.some(containsMedia)));
+    const validNode = node =>
+      node &&
+      typeof node === 'object' &&
+      (typeof node.text === 'string' ||
+        (Array.isArray(node.children) && node.children.every(validNode)));
+    if (!Array.isArray(fragment) || !fragment.every(validNode)) {
+      return data.getData('text/plain') || '';
+    }
+    if (!fragment.some(containsMedia)) {
+      return null;
+    }
+    return fragmentTextExcluding(
+      fragment,
+      node => node?.type === 'media-collection',
+      isInline
+    );
+  } catch {
+    // Do not hand malformed Slate fragments to Slate's decoder.
+    return data.getData('text/plain') || '';
+  }
+};
+
 const withInlines = editor => {
   const { insertData, insertText, isInline } = editor;
 
@@ -286,10 +353,32 @@ const withInlines = editor => {
   };
 
   editor.insertData = data => {
-    const html = data.getData('text/html');
+    const safeText = clipboardFragmentText(data, node => editor.isInline(node));
+    if (safeText !== null) {
+      if (safeText) {
+        insertData({
+          getData: type => (type === 'text/plain' ? safeText : ''),
+          files: [],
+          types: ['text/plain'],
+        });
+      }
+      return;
+    }
+    if (data.getData('application/x-slate-fragment')) {
+      insertData(data);
+      return;
+    }
 
+    const html = data.getData('text/html');
     if (html) {
       const parsed = new DOMParser().parseFromString(html, 'text/html');
+      const collections = parsed.querySelectorAll(
+        '[data-story-map-media-collection]'
+      );
+      collections.forEach(node => node.remove());
+      if (collections.length && !parsed.body.textContent.trim()) {
+        return;
+      }
       const fragment = deserialize(parsed.body);
       Transforms.insertFragment(editor, fragment);
       return;
@@ -714,6 +803,8 @@ const RichTextEditor = props => {
     renderCustomElement,
     isCustomVoidElement,
     customToolbar,
+    onCopy,
+    onCut,
     initialFocused = false,
   } = props;
 
@@ -902,6 +993,11 @@ const RichTextEditor = props => {
                 : null
             }
             readOnly={!editable}
+            onCopy={event => {
+              copyFragmentExcludingVoids(event, editor);
+              onCopy?.(event, editor);
+            }}
+            onCut={onCut && (event => onCut(event, editor))}
             renderElement={renderElement}
             renderLeaf={Leaf}
             placeholder={placeholder}
