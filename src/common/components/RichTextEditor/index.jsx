@@ -67,7 +67,10 @@ import {
 import { withProps } from 'terraso-web-client/react-hoc';
 
 import ExternalLink from 'terraso-web-client/common/components/ExternalLink';
-import { fragmentTextExcluding } from 'terraso-web-client/common/components/RichTextEditor/fragmentText';
+import {
+  fragmentTextExcluding,
+  writeFragmentToClipboard,
+} from 'terraso-web-client/common/components/RichTextEditor/fragmentText';
 import Toolbar from 'terraso-web-client/common/components/RichTextEditor/Toolbar';
 import { deserialize } from 'terraso-web-client/common/components/RichTextEditor/utils';
 import {
@@ -217,6 +220,11 @@ const unwrapLists = editor => {
   });
 };
 
+const isVoidNode = (editor, node) =>
+  !Editor.isEditor(node) &&
+  SlateElement.isElement(node) &&
+  editor.isVoid(node);
+
 const selectionIncludesVoid = editor => {
   const { selection } = editor;
   if (!selection) {
@@ -224,13 +232,28 @@ const selectionIncludesVoid = editor => {
   }
   const [voidNode] = Editor.nodes(editor, {
     at: selection,
-    match: node =>
-      !Editor.isEditor(node) &&
-      SlateElement.isElement(node) &&
-      editor.isVoid(node),
+    match: node => isVoidNode(editor, node),
     voids: true,
   });
   return Boolean(voidNode);
+};
+
+const copyFragmentExcludingVoids = (event, editor) => {
+  if (!selectionIncludesVoid(editor)) {
+    return false;
+  }
+  const fragment = Editor.fragment(editor, editor.selection);
+  event.preventDefault();
+  writeFragmentToClipboard(
+    event.clipboardData,
+    fragment,
+    node => isVoidNode(editor, node),
+    node =>
+      !Editor.isEditor(node) &&
+      SlateElement.isElement(node) &&
+      editor.isInline(node)
+  );
+  return true;
 };
 
 export const setBlockType = (editor, format) => {
@@ -972,7 +995,10 @@ const RichTextEditor = props => {
                 : null
             }
             readOnly={!editable}
-            onCopy={onCopy && (event => onCopy(event, editor))}
+            onCopy={event => {
+              copyFragmentExcludingVoids(event, editor);
+              onCopy?.(event, editor);
+            }}
             onCut={onCut && (event => onCut(event, editor))}
             renderElement={renderElement}
             renderLeaf={Leaf}

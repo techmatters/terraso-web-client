@@ -50,3 +50,35 @@ export const fragmentTextExcluding = (
     .map(text)
     .join('\n');
 };
+
+export const fragmentExcluding = (fragment, exclude) =>
+  fragment.flatMap(node => {
+    if (!node || typeof node !== 'object' || exclude(node)) {
+      return [];
+    }
+    if (!Array.isArray(node.children)) {
+      return [node];
+    }
+    const children = fragmentExcluding(node.children, exclude);
+    return children.length ? [{ ...node, children }] : [];
+  });
+
+export const writeFragmentToClipboard = (
+  clipboardData,
+  fragment,
+  exclude,
+  isInline = () => false
+) => {
+  const filtered = fragmentExcluding(fragment, exclude);
+  clipboardData.setData(
+    'text/plain',
+    fragmentTextExcluding(fragment, exclude, isInline)
+  );
+  if (filtered.length) {
+    clipboardData.setData(
+      'application/x-slate-fragment',
+      window.btoa(encodeURIComponent(JSON.stringify(filtered)))
+    );
+  }
+  return filtered.length > 0;
+};

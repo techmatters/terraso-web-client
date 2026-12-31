@@ -34,6 +34,9 @@ const encode = fragment =>
   window.btoa(encodeURIComponent(JSON.stringify(fragment)));
 const clipboard = values => ({
   getData: type => values[type] || '',
+  setData: (type, value) => {
+    values[type] = value;
+  },
   files: [],
   types: Object.keys(values),
 });
@@ -165,6 +168,35 @@ test('malformed Slate fragments fall back to plain text', async () => {
     'text/plain': 'Fallback',
   });
   expect(Editor.string(editor, [])).toBe('Fallback');
+});
+
+test('copying a selection with a custom void filters the void and keeps rich text', async () => {
+  const customBlock = { type: 'custom-block', children: [{ text: '' }] };
+  const { editor } = await setup({
+    label: 'Editor',
+    isCustomVoidElement: node => node.type === 'custom-block',
+    value: [
+      paragraph('Before', { bold: true }),
+      customBlock,
+      paragraph('After'),
+    ],
+  });
+  const editable = screen.getByRole('textbox', { name: 'Editor' });
+  Object.defineProperty(editable, 'isContentEditable', { value: true });
+  const data = clipboard({});
+  await act(async () => {
+    Transforms.select(editor, {
+      anchor: { path: [0, 0], offset: 0 },
+      focus: { path: [2, 0], offset: 5 },
+    });
+    fireEvent.copy(editable, { clipboardData: data });
+  });
+  expect(data.getData('text/plain')).toBe('Before\nAfter');
+  expect(
+    JSON.parse(
+      decodeURIComponent(window.atob(data.getData('application/x-slate-fragment')))
+    )
+  ).toEqual([paragraph('Before', { bold: true }), paragraph('After')]);
 });
 
 test('optional copy and cut handlers receive the event and live editor', async () => {
