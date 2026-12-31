@@ -221,9 +221,7 @@ const unwrapLists = editor => {
 };
 
 const isVoidNode = (editor, node) =>
-  !Editor.isEditor(node) &&
-  SlateElement.isElement(node) &&
-  editor.isVoid(node);
+  !Editor.isEditor(node) && SlateElement.isElement(node) && editor.isVoid(node);
 
 const selectionIncludesVoid = editor => {
   const { selection } = editor;

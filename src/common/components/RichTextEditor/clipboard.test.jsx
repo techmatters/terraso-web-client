@@ -194,7 +194,9 @@ test('copying a selection with a custom void filters the void and keeps rich tex
   expect(data.getData('text/plain')).toBe('Before\nAfter');
   expect(
     JSON.parse(
-      decodeURIComponent(window.atob(data.getData('application/x-slate-fragment')))
+      decodeURIComponent(
+        window.atob(data.getData('application/x-slate-fragment'))
+      )
     )
   ).toEqual([paragraph('Before', { bold: true }), paragraph('After')]);
 });
