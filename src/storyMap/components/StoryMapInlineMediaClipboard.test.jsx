@@ -86,7 +86,7 @@ const selectMixed = () =>
     focus: { path: [2, 0], offset: 5 },
   });
 
-test('copying a mixed selection copies only text and omits the media controls', async () => {
+test('copying a mixed selection preserves rich formatting without media controls', async () => {
   const textbox = await setup();
   const clipboard = createClipboard();
   await act(async () => {
@@ -95,8 +95,16 @@ test('copying a mixed selection copies only text and omits the media controls', 
   });
   expect(clipboard.getData('text/plain')).toBe('Before\nAfter');
   expect(clipboard.getData('text/html')).toBe('');
-  expect(clipboard.getData('application/x-slate-fragment')).toBe('');
-  expect(screen.getByRole('status')).toHaveTextContent('Only text was copied');
+  const encoded = clipboard.getData('application/x-slate-fragment');
+  expect(encoded).toBeTruthy();
+  const fragment = JSON.parse(
+    decodeURIComponent(window.atob(encoded))
+  );
+  expect(fragment[0].children[0]).toEqual({ text: 'Before', bold: true });
+  expect(JSON.stringify(fragment)).not.toContain('group-1');
+  expect(screen.getByRole('status')).toHaveTextContent(
+    'Media collections were not copied'
+  );
   await act(async () => {
     Transforms.select(mockEditor, Editor.end(mockEditor, []));
     fireEvent.paste(textbox, { clipboardData: clipboard });
